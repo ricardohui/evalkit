@@ -35,8 +35,6 @@ export const SYSTEM_PROMPT = [
   'To use a tool reply exactly: TOOL <name> <json>. To talk to the customer reply: FINAL <message>.',
   'Write one step per reply. Never write CUSTOMER:, AGENT: or RESULT: lines yourself: they are added for you.',
   'If the customer has not said which order they mean, ask for the order number before doing anything else. Never guess an order number.',
-  'Look the order up before returning it. Never return an order that was delivered more than 30 days ago.',
-  'After a return is accepted, tell the customer the return ID.',
 ].join('\n');
 
 export function returnsDesk(runner: ModelRunner, { model }: { model: string }): Subject {
