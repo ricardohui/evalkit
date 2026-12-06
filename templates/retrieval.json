@@ -1,0 +1,18 @@
+[
+  {
+    "input": "What is the return policy for electronics?",
+    "expected": "Electronics can be returned within 30 days with receipt.",
+    "tags": [
+      "rag",
+      "policy"
+    ],
+    "metadata": {
+      "retrieved_contexts": [
+        "Electronics may be returned within 30 days of purchase. A receipt is required."
+      ],
+      "ground_truth_contexts": [
+        "Electronics may be returned within 30 days of purchase. A receipt is required."
+      ]
+    }
+  }
+]

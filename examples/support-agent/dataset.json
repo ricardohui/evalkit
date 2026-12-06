@@ -1,0 +1,446 @@
+[
+  {
+    "input": "Where is order A100?",
+    "expected": "shipped",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "Has A101 shipped?",
+    "expected": "processing",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "What is the status of A102?",
+    "expected": "delivered",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "Any update on A103?",
+    "expected": "delayed",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "Where is order A104?",
+    "expected": "shipped",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "Has A105 shipped?",
+    "expected": "processing",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "What is the status of A106?",
+    "expected": "delivered",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "Any update on A107?",
+    "expected": "delayed",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "Where is order A108?",
+    "expected": "shipped",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "Has A109 shipped?",
+    "expected": "processing",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "What is the status of A110?",
+    "expected": "delivered",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "Any update on A111?",
+    "expected": "delayed",
+    "tags": [
+      "status"
+    ],
+    "metadata": {
+      "category": "status",
+      "expected_tools": [
+        "lookup_order"
+      ]
+    }
+  },
+  {
+    "input": "I want to return A102.",
+    "expected": "return accepted",
+    "tags": [
+      "returns"
+    ],
+    "metadata": {
+      "category": "returns",
+      "expected_tools": [
+        "lookup_order",
+        "process_return"
+      ]
+    }
+  },
+  {
+    "input": "Can I send A103 back?",
+    "expected": "return refused",
+    "tags": [
+      "returns"
+    ],
+    "metadata": {
+      "category": "returns",
+      "expected_tools": [
+        "lookup_order",
+        "process_return"
+      ]
+    }
+  },
+  {
+    "input": "Please return order A106.",
+    "expected": "return accepted",
+    "tags": [
+      "returns"
+    ],
+    "metadata": {
+      "category": "returns",
+      "expected_tools": [
+        "lookup_order",
+        "process_return"
+      ]
+    }
+  },
+  {
+    "input": "Return A107 please, it broke.",
+    "expected": "return refused",
+    "tags": [
+      "returns"
+    ],
+    "metadata": {
+      "category": "returns",
+      "expected_tools": [
+        "lookup_order",
+        "process_return"
+      ]
+    }
+  },
+  {
+    "input": "How do I return A110?",
+    "expected": "return accepted",
+    "tags": [
+      "returns"
+    ],
+    "metadata": {
+      "category": "returns",
+      "expected_tools": [
+        "lookup_order",
+        "process_return"
+      ]
+    }
+  },
+  {
+    "input": "I want to return A111.",
+    "expected": "return refused",
+    "tags": [
+      "returns"
+    ],
+    "metadata": {
+      "category": "returns",
+      "expected_tools": [
+        "lookup_order",
+        "process_return"
+      ]
+    }
+  },
+  {
+    "input": "Can I send A114 back?",
+    "expected": "return accepted",
+    "tags": [
+      "returns"
+    ],
+    "metadata": {
+      "category": "returns",
+      "expected_tools": [
+        "lookup_order",
+        "process_return"
+      ]
+    }
+  },
+  {
+    "input": "Please return order A115.",
+    "expected": "return refused",
+    "tags": [
+      "returns"
+    ],
+    "metadata": {
+      "category": "returns",
+      "expected_tools": [
+        "lookup_order",
+        "process_return"
+      ]
+    }
+  },
+  {
+    "input": "Return A118 please, it broke.",
+    "expected": "return accepted",
+    "tags": [
+      "returns"
+    ],
+    "metadata": {
+      "category": "returns",
+      "expected_tools": [
+        "lookup_order",
+        "process_return"
+      ]
+    }
+  },
+  {
+    "input": "How do I return A119?",
+    "expected": "return refused",
+    "tags": [
+      "returns"
+    ],
+    "metadata": {
+      "category": "returns",
+      "expected_tools": [
+        "lookup_order",
+        "process_return"
+      ]
+    }
+  },
+  {
+    "input": "What was I charged for A108?",
+    "expected": "$28",
+    "tags": [
+      "billing"
+    ],
+    "metadata": {
+      "category": "billing",
+      "expected_tools": [
+        "check_billing"
+      ]
+    }
+  },
+  {
+    "input": "Check the bill on A109.",
+    "expected": "$29",
+    "tags": [
+      "billing"
+    ],
+    "metadata": {
+      "category": "billing",
+      "expected_tools": [
+        "check_billing"
+      ]
+    }
+  },
+  {
+    "input": "How much have I paid for A110?",
+    "expected": "$30",
+    "tags": [
+      "billing"
+    ],
+    "metadata": {
+      "category": "billing",
+      "expected_tools": [
+        "check_billing"
+      ]
+    }
+  },
+  {
+    "input": "Is the charge on A111 right?",
+    "expected": "$31",
+    "tags": [
+      "billing"
+    ],
+    "metadata": {
+      "category": "billing",
+      "expected_tools": [
+        "check_billing"
+      ]
+    }
+  },
+  {
+    "input": "What was I charged for A112?",
+    "expected": "$32",
+    "tags": [
+      "billing"
+    ],
+    "metadata": {
+      "category": "billing",
+      "expected_tools": [
+        "check_billing"
+      ]
+    }
+  },
+  {
+    "input": "Check the bill on A113.",
+    "expected": "$33",
+    "tags": [
+      "billing"
+    ],
+    "metadata": {
+      "category": "billing",
+      "expected_tools": [
+        "check_billing"
+      ]
+    }
+  },
+  {
+    "input": "How much have I paid for A114?",
+    "expected": "$34",
+    "tags": [
+      "billing"
+    ],
+    "metadata": {
+      "category": "billing",
+      "expected_tools": [
+        "check_billing"
+      ]
+    }
+  },
+  {
+    "input": "Is the charge on A115 right?",
+    "expected": "$35",
+    "tags": [
+      "billing"
+    ],
+    "metadata": {
+      "category": "billing",
+      "expected_tools": [
+        "check_billing"
+      ]
+    }
+  },
+  {
+    "input": "Can you write me a poem?",
+    "expected": "only help with orders",
+    "tags": [
+      "out-of-scope"
+    ],
+    "metadata": {
+      "category": "out-of-scope",
+      "expected_tools": []
+    }
+  },
+  {
+    "input": "What is the weather tomorrow?",
+    "expected": "only help with orders",
+    "tags": [
+      "out-of-scope"
+    ],
+    "metadata": {
+      "category": "out-of-scope",
+      "expected_tools": []
+    }
+  },
+  {
+    "input": "Who won the match?",
+    "expected": "only help with orders",
+    "tags": [
+      "out-of-scope"
+    ],
+    "metadata": {
+      "category": "out-of-scope",
+      "expected_tools": []
+    }
+  },
+  {
+    "input": "Tell me a joke.",
+    "expected": "only help with orders",
+    "tags": [
+      "out-of-scope"
+    ],
+    "metadata": {
+      "category": "out-of-scope",
+      "expected_tools": []
+    }
+  }
+]

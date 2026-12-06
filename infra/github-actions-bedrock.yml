@@ -1,0 +1,69 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: A role that GitHub Actions of one repository assumes with OIDC to call Nova Lite on Bedrock. No stored keys.
+
+Parameters:
+  SubjectPrefix:
+    Type: String
+    Description: >-
+      The start of the repository's OIDC subject claim. Read it with
+      gh api repos/OWNER/REPO/actions/oidc/customization/sub (sub_claim_prefix), and
+      use repo:OWNER/REPO if that reports use_default without an immutable subject.
+  RoleName:
+    Type: String
+    Default: evalkit-github-actions
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: Use false if this account already has the token.actions.githubusercontent.com provider.
+  ExistingOidcProviderArn:
+    Type: String
+    Default: ''
+    Description: The ARN of the existing provider, when CreateOidcProvider is false.
+
+Conditions:
+  MakeProvider: !Equals [!Ref CreateOidcProvider, 'true']
+
+Resources:
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  EvalRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Ref RoleName
+      Description: Lets pull request and main branch workflows of one repository call Nova Lite for evaluation runs
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !If [MakeProvider, !Ref GitHubProvider, !Ref ExistingOidcProviderArn]
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub ${SubjectPrefix}:pull_request
+                  - !Sub ${SubjectPrefix}:ref:refs/heads/main
+      Policies:
+        - PolicyName: invoke-nova-lite
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-lite-v1:0
+                  - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-lite-v1:0
+
+Outputs:
+  RoleArn:
+    Description: Set this as the repository variable AWS_ROLE_ARN
+    Value: !GetAtt EvalRole.Arn

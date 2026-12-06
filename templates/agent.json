@@ -1,0 +1,23 @@
+[
+  {
+    "input": "Look up order #12345 and tell me its status.",
+    "expected": "The order is delivered.",
+    "tags": [
+      "agent",
+      "single_tool",
+      "easy"
+    ],
+    "metadata": {
+      "expected_tools": [
+        "lookup_order"
+      ],
+      "expected_args": [
+        {
+          "order_id": "12345"
+        }
+      ],
+      "max_iterations": 3,
+      "category": "order_lookup"
+    }
+  }
+]

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Copy to .git/hooks/pre-commit and make it executable.
+set -e
+evalkit validate evals/dataset.json
+evalkit run evals/dataset.json --subject ./evals/subject.ts --preset pre-merge

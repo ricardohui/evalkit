@@ -1,0 +1,389 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "evalkit.review-item/v1"
+    },
+    "itemId": {
+      "type": "string"
+    },
+    "queueId": {
+      "type": "string"
+    },
+    "task": {
+      "type": "string",
+      "enum": [
+        "open_coding",
+        "apply_modes",
+        "gold"
+      ]
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "recordId": {
+          "type": "string"
+        },
+        "caseId": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "message"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "assistant",
+                      "user"
+                    ]
+                  },
+                  "content": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "role",
+                  "content"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "tool_call"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "input": {},
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "input"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "tool_result"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "output": {},
+                  "isError": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "output",
+                  "isError"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "question"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "content"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "answer"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "optionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "content"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "skill_loaded"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name"
+                ],
+                "additionalProperties": {}
+              }
+            ]
+          }
+        },
+        "artifacts": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "harness": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "versions": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "trial": {
+              "type": "number"
+            },
+            "costUsd": {
+              "type": "number"
+            },
+            "latencyMs": {
+              "type": "number"
+            },
+            "turns": {
+              "type": "number"
+            },
+            "hitTurnCap": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "model",
+            "harness",
+            "target",
+            "versions",
+            "trial",
+            "latencyMs",
+            "turns",
+            "hitTurnCap"
+          ],
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "recordId",
+        "caseId",
+        "output",
+        "steps",
+        "artifacts",
+        "meta"
+      ],
+      "additionalProperties": {}
+    },
+    "case": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "role",
+                  "content"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "userMessage": {
+                  "type": "string"
+                },
+                "earlierTurns": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "userMessage"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "reference": {}
+      },
+      "required": [
+        "id",
+        "input"
+      ],
+      "additionalProperties": {}
+    },
+    "failureModes": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "fail": {
+            "type": "string"
+          },
+          "pass": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "prefill": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "failureMode": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "failureMode",
+          "verdict",
+          "reason"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "random",
+        "failure",
+        "uncertainty",
+        "promoted"
+      ]
+    },
+    "blind": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema",
+    "itemId",
+    "queueId",
+    "task",
+    "record",
+    "reason"
+  ],
+  "additionalProperties": {}
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "input": "The full text to summarize...",
+    "expected": "A reference summary for comparison.",
+    "tags": [
+      "summarization",
+      "domain_name"
+    ],
+    "metadata": {
+      "required_facts": [
+        "key fact 1",
+        "key fact 2"
+      ],
+      "max_length": 200,
+      "source_length": 1500
+    }
+  }
+]

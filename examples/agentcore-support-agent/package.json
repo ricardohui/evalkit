@@ -1,0 +1,39 @@
+{
+  "name": "evalkit-support-agent",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "synth": "npm run build && cdk synth",
+    "diff": "npm run build && cdk diff",
+    "deploy": "npm run build && cdk deploy --outputs-file cdk-outputs.json",
+    "destroy": "cdk destroy",
+    "eval": "node ../../dist/cli/main.js run eval/support-agent.eval.mts --gate",
+    "eval:dataset": "node scripts/eval.mjs",
+    "eval:baseline": "node scripts/eval.mjs --save-golden",
+    "report": "node ../../dist/cli/main.js dashboard --out results/dashboard.html"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-agentcore": "^3.1184.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1184.0",
+    "@aws/aws-distro-opentelemetry-node-autoinstrumentation": "^0.15.0",
+    "@opentelemetry/api": "^1.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@opentelemetry/context-async-hooks": "^3.1.2",
+    "@opentelemetry/sdk-trace-base": "^2.12.1",
+    "@types/node": "^22.20.7",
+    "aws-cdk": "^2.1149.0",
+    "aws-cdk-lib": "^2.278.0",
+    "constructs": "^10.8.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "evalkit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"fs.chmodSync('dist/cli/main.js',0o755)\"",
+    "prepare": "pnpm build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "verify": "pnpm typecheck && pnpm test",
+    "schemas": "node scripts/schemas.ts"
+  },
+  "packageManager": "pnpm@11.24.0",
+  "dependencies": {
+    "@aws-sdk/client-bedrock-agentcore": "^3.1184.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1184.0",
+    "@aws-sdk/client-cloudwatch-logs": "^3.1184.0",
+    "@babel/parser": "^8.1.5",
+    "@smithy/node-http-handler": "^4.14.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "bin": {
+    "evalkit": "dist/cli/main.js"
+  },
+  "files": [
+    "dist",
+    "templates",
+    "schemas"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  }
+}

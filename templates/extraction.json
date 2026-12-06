@@ -1,0 +1,18 @@
+[
+  {
+    "input": "John Smith works at Acme Corp in New York.",
+    "expected": "{\"entities\": [{\"name\": \"John Smith\", \"type\": \"PERSON\"}, {\"name\": \"Acme Corp\", \"type\": \"ORG\"}, {\"name\": \"New York\", \"type\": \"LOCATION\"}]}",
+    "tags": [
+      "extraction",
+      "multi_entity"
+    ],
+    "metadata": {
+      "entity_count": 3,
+      "entity_types": [
+        "PERSON",
+        "ORG",
+        "LOCATION"
+      ]
+    }
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "input": "The input text to classify",
+    "expected": "category_label",
+    "tags": [
+      "category_name",
+      "easy"
+    ],
+    "metadata": {
+      "source": "production_logs",
+      "annotator": "annotator_name",
+      "confidence": 0.95
+    }
+  }
+]

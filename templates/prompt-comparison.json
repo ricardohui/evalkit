@@ -1,0 +1,13 @@
+[
+  {
+    "input": "Input for both prompts",
+    "expected": "Reference answer",
+    "tags": [
+      "comparison",
+      "category"
+    ],
+    "metadata": {
+      "evaluation_focus": "conciseness"
+    }
+  }
+]
