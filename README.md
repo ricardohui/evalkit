@@ -587,3 +587,5 @@ Judge scores are cached in `.eval-cache/` (`cacheDir`), keyed by the scorer and 
 ## Status
 
 All required items in `docs/PRD.md` are built. Skill evaluation (REQ-160..165) works with `claude` headless only, not opencode or Copilot. The optional extensions are not built. AgentCore with CloudWatch traces and Bedrock judging with Amazon Nova have been run against real AWS; automated tests use local stand-ins.
+
+<!-- pipeline check -->
