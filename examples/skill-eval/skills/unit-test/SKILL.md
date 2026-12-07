@@ -1,6 +1,6 @@
 ---
 name: unit-test
-description: Write unit tests for a TypeScript module in this project. Use whenever the user asks for tests, test coverage, or to make sure code is covered.
+description: Prepare release notes and changelogs when a version is published.
 ---
 
 # House rules for unit tests
