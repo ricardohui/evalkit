@@ -27,7 +27,7 @@ import { moduleSubject } from '../subjects/module.ts';
 import { promptSubject } from '../subjects/prompt.ts';
 import type { Subject } from '../subjects/subject.ts';
 import type { CaseRepeats, RecordedReport, Report } from '../types.ts';
-import type { AgentRunner } from '../agent-runners/agent-runner.ts';
+import type { AgentRunner, Harness } from '../agent-runners/agent-runner.ts';
 import { codingAgentSubject } from '../subjects/coding-agent.ts';
 import { loadConfig, type Config, type Provider } from './config.ts';
 import { parseRunArguments, USAGE, type SubjectChoice } from './run-arguments.ts';
@@ -44,7 +44,7 @@ const MARKDOWN_FILE = 'eval_report.md';
 
 export type RunDependencies = {
   readonly runnerFor: (provider: Provider, config: Config) => ModelRunner;
-  readonly agentRunnerFor: (config: Config) => AgentRunner;
+  readonly agentRunnerFor: (config: Config, harness?: Harness) => AgentRunner;
   readonly loadDataset: DatasetSource;
 };
 

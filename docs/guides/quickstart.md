@@ -10,4 +10,4 @@
 
 Add judges (`--scorer judge`) once the cheap checks are in place. Judges call a model and cost money.
 
-A worked agent example that runs offline: `node examples/support-agent/evaluate.ts`.
+Worked examples with real agents: `examples/skill-eval/` and `examples/agentcore-support-agent/`.

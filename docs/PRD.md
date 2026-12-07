@@ -180,8 +180,6 @@ The harness is a library here; routing live traffic belongs to the host applicat
 ## 14. Case study
 | ID | P | Requirement |
 |---|---|---|
-| REQ-140 | M | A runnable example support agent with `lookup_order`, `process_return`, `check_billing` over simulated data, a dataset of at least 30 cases, and an initial and improved prompt. |
-| REQ-141 | M | Using only the public harness, the example measures a baseline, groups failures by cause, shows the improvement, and gates it. It runs offline and deterministically with a scripted Model Runner, and optionally against a real one. |
 
 ## 15. Agent Subjects: own code and AgentCore
 | ID | P | Requirement |
@@ -254,10 +252,13 @@ A Suite is a TypeScript file that imports the Harness, written the way a unit te
 
 | REQ-212 | S | `evalkit run <file>.eval.ts --markdown <file>` also writes the failure mode table, the gate result and the failed checks as markdown, to be posted as a pull request comment. |
 
-| REQ-213 | S | A GitHub Actions pipeline: `ci.yml` runs `pnpm verify` on every pull request; `eval.yml` runs the returns-desk suite on Bedrock with `--gate`, posts the markdown report as one comment that later runs update, and keeps the saved results. AWS access is a role assumed with OIDC, created from `infra/github-actions-bedrock.yml`, never stored keys. Pull requests from forks do not run it. |
+| REQ-213 | S | A GitHub Actions pipeline: `ci.yml` runs `pnpm verify` on every pull request. AWS access for evals is a role assumed with OIDC, created from `infra/github-actions-bedrock.yml`, never stored keys. Pull requests from forks do not run it. |
 | REQ-214 | S | The README documents the CLI, the result, review item and label schemas, and how to build a custom review interface, each with a worked example that runs. `examples/custom-reviewer/` holds a review web page (a small server and one page) whose labels `review check` accepts and a converter from another tool's trace to a review queue. |
 | REQ-215 | S | `AGENTS.md` points coding agents to the README sections for using evalkit and building a custom review interface, and tells them never to write labels for a person. A test keeps its links valid. |
-| REQ-216 | S | `targets.headlessAgent({ instructions })` gives the headless agent its role as a system prompt on every turn, because restricted mode ignores a `CLAUDE.md` in the repo folder. `examples/claude-conversation/` holds a suite where `claude` is both the returns desk and the simulated customer; its multi-turn path was run for real on 2026-12-06 (about $0.01 a run). |
+| REQ-216 | S | `targets.headlessAgent({ instructions })` gives the headless agent its role as a system prompt on every turn, because restricted mode ignores a `CLAUDE.md` in the repo folder. The multi-turn `claude` path was run for real on 2026-12-06 (about $0.01 a run) before its example was removed. |
+| REQ-217 | S | `targets.headlessAgent({ harness: 'bedrock', model })` runs a Bedrock model as an agent in the case's folder: a Converse tool loop with Read, Write, Edit, Glob and Grep confined to that folder (never outside it by `..`, an absolute path or a symbolic link), a Skill tool that returns the skill's instructions and sets `skillLoaded`, the instructions as system prompt, sessions for conversations, a cap of 25 model calls, a token budget priced from `prices`, retries on throttling, and no shell. Its trajectory has the same shape as the claude harness's. |
+| REQ-218 | S | A suite using the bedrock harness runs through the real CLI wiring with a skill, writes files, is judged by the same checks as the claude harness, records tokens and cost, and fails the gate when a failure mode fails. |
+| REQ-219 | S | `eval.yml` runs the skill example (Nova Pro agent, Nova 2 Lite judge) on Bedrock for every pull request from this repository, with 3 trials and `--gate`, posts the failure mode table as one comment that later runs update, and keeps the saved results. It gates skill_misfired, edited_source, wrong_answer and rules_ignored; tests_fail and the unvalidated judge are reported only. The CI role (`infra/github-actions-bedrock.yml`) may call only the Nova models the examples use. Pull requests from forks and other users never get the role. |
 
 Not planned yet: failure-mode discovery and review tools, an HTTP target, a container sandbox, opencode and Copilot targets, production scoring.
 
@@ -354,3 +355,6 @@ Where an obvious implementation would be defective, the harness implements the i
 - 2026-12-06: Added REQ-213. Reason: the user wants to show the harness gating in CI with Bedrock as the model provider.
 - 2026-12-06: Added REQ-214 and REQ-215. Reason: the user wants others to learn from and contribute to the repository, and coding agents to find the manual.
 - 2026-12-06: Added REQ-216. Reason: a real `claude` conversation showed the agent never saw the repo's CLAUDE.md, so a role could not be set.
+- 2026-12-07: Removed REQ-140 and REQ-141 (the offline support-agent example). Changed REQ-213 (the returns-desk PR eval is gone; running the two examples in CI will be a new requirement). Reason: the user wants exactly two examples, skill-eval and agentcore-support-agent, plus the custom-reviewer showcase.
+- 2026-12-07: Added REQ-217 and REQ-218. Reason: Bedrock refuses Anthropic models for the user's AWS account, so the skill example needs an agent that runs on Nova to be evaluated in CI.
+- 2026-12-07: Added REQ-219. Reason: the user wants the skill example to run in CI; Claude is unavailable on Bedrock for the account, so it runs on Nova.

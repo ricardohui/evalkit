@@ -3,8 +3,15 @@
 A small `unit-test` skill, a sample repo for it to work on (`sample-repo/`, five modules
 and no tests), six cases, and checks that need no model to judge them. Each case copies
 the repo into a new folder, so the agent never changes the original.
-The agent is `claude` headless on this computer. These are real runs: they use your
-Claude account.
+By default the agent is Nova Pro on Amazon Bedrock and the judge is Nova 2 Lite, so it runs the
+same on your computer and in CI (`.github/workflows/eval.yml`, on every pull request). These are
+real runs: they need AWS credentials for Bedrock in `us-east-1` and cost about $0.12. Set
+`HARNESS=claude` to run Claude Code on this computer instead (it needs a Claude account, and the
+agent then gets a sandboxed shell). `AGENT_MODEL=<bedrock model id>` tries another agent model.
+
+The Bedrock agent is `src/agent-runners/bedrock-agent.ts`: file tools confined to the case's
+folder and a Skill tool, with no shell. It is not Claude Code, so its results differ from the
+Claude measurements below, which are kept for comparison.
 
 ## Run it
 
@@ -37,17 +44,30 @@ original. The agent is Claude Haiku 5.5; the `clear-names` judge is Claude Sonne
 A repo may have up to 50 files; `node_modules` and `.git` are skipped, so tests cannot
 use installed packages yet.
 
-## What the gate holds (reviewed 2026-12-05)
+## What the gate holds
 
-After reading traces, these were judged acceptable: the skill not loading, tests in
-`src/` or `test/`, and the agent adding input checks to the module. So:
+Measured with Nova Pro as the agent (2026-12-07, 3 trials, $0.12):
 
-- `rules_ignored` is checked only when the skill loaded.
-- `tests_fail` looks for the test file in `tests/`, `src/` or `test/`. It still runs the
-  tests against the **original** source, so tests that rely on an edit fail.
-- `skill_misfired` and `edited_source` are reported and no longer block.
+| failure mode | passed | gate |
+|---|---|---|
+| skill_misfired | 18 / 18 | 90% |
+| edited_source | 18 / 18 | 90% |
+| wrong_answer | 6 / 6 | 80% |
+| rules_ignored | 9 / 12 | 60% |
+| tests_fail | 3 / 12 | not gated |
 
-The results below were measured before this change.
+`tests_fail` is reported but not gated: Nova Pro sometimes imports exports that do not exist
+because it did not read the module first, so a gate on it would fail every pull request. Nova Lite
+was worse (0 of 12), which is why Pro is the default. The judged `unclear_tests` is not gated either
+until its judge is validated against your own labels. `rules_ignored` is checked only when the skill
+loaded, and tests may sit in `tests/`, `src/` or `test/`.
+
+A pull request that weakens the skill, for example a description that no longer says when to use
+it, should fail `skill_misfired` in CI.
+
+## Earlier results with Claude Code
+
+The results below were measured on 2026-12-04 with `HARNESS=claude`, before the checks changed.
 
 ## What one run showed without a shell (2026-12-04, claude 2.1.336, Haiku 5.5, 3 trials, $0.24)
 

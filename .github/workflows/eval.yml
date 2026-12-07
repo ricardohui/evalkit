@@ -1,6 +1,6 @@
-# Runs the returns-desk suite against Bedrock on every pull request, gates each failure mode,
-# and posts the table as a comment. AWS access comes from a role GitHub assumes with OIDC:
-# create it from infra/github-actions-bedrock.yml, then set the repository secret AWS_ROLE_ARN.
+# Runs the skill example on Bedrock for every pull request from this repository, gates each
+# failure mode, and posts the table as a comment. AWS access comes from a role GitHub assumes
+# with OIDC: create it from infra/github-actions-bedrock.yml, then set the secret AWS_ROLE_ARN.
 name: eval
 on:
   pull_request:
@@ -13,11 +13,11 @@ permissions:
   id-token: write
   pull-requests: write
 jobs:
-  returns-desk:
+  skill-eval:
     # Only the repository owner's runs get the AWS role, and a fork never does.
     if: github.actor == github.repository_owner && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       AWS_REGION: us-east-1
     steps:
@@ -31,10 +31,7 @@ jobs:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: us-east-1
       - name: Run the suite
-        run: |
-          baseline=""
-          if [ -f baselines/returns-desk.json ]; then baseline="--baseline baselines/returns-desk.json"; fi
-          node dist/cli/main.js run examples/returns-desk/returns-desk.eval.ts --config examples/returns-desk/evalkit.config.json --trials 3 --gate --markdown report.md $baseline
+        run: node dist/cli/main.js run examples/skill-eval/unit-test.eval.ts --config examples/skill-eval/evalkit.config.json --trials 3 --gate --markdown report.md
       - name: Show the report
         if: always()
         run: test -f report.md && cat report.md >> "$GITHUB_STEP_SUMMARY"

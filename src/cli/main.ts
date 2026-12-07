@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import type { Harness } from '../agent-runners/agent-runner.ts';
+import { bedrockAgent } from '../agent-runners/bedrock-agent.ts';
+
 import { claudeHeadlessAgent } from '../agent-runners/claude-headless-agent.ts';
 import { datasetRegistry } from '../datasets/registry.ts';
 import { bedrockRunner } from '../model-runners/bedrock.ts';
@@ -28,8 +31,10 @@ const runnerFor = (provider: Provider, { timeoutMs, bedrock: { region, endpoint 
 
 const claudeCommand = () => process.env['HARNESS_CLAUDE_COMMAND'] ?? 'claude';
 
-const agentRunnerFor = ({ timeoutMs, agent }: Config) =>
-  claudeHeadlessAgent({ command: claudeCommand(), timeoutMs, maxBudgetUsd: agent.maxBudgetUsdPerRun });
+const agentRunnerFor = ({ timeoutMs, agent, prices, bedrock: { region, endpoint } }: Config, harness: Harness = 'claude') =>
+  harness === 'bedrock'
+    ? bedrockAgent({ timeoutMs, maxBudgetUsd: agent.maxBudgetUsdPerRun, prices, ...(region ? { region } : {}), ...(endpoint ? { endpoint } : {}) })
+    : claudeHeadlessAgent({ command: claudeCommand(), timeoutMs, maxBudgetUsd: agent.maxBudgetUsdPerRun });
 
 async function dispatch(name: string, args: string[]) {
   const config = await loadConfig();

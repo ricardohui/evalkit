@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: A role that GitHub Actions of one repository assumes with OIDC to call Nova Lite on Bedrock. No stored keys.
+Description: A role that GitHub Actions of one repository assumes with OIDC to call the models the examples use on Bedrock. No stored keys.
 
 Parameters:
   SubjectPrefix:
@@ -36,7 +36,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Ref RoleName
-      Description: Lets pull request and main branch workflows of one repository call Nova Lite for evaluation runs
+      Description: Lets pull request and main branch workflows of one repository call the models the examples use for evaluation runs
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
@@ -53,7 +53,7 @@ Resources:
                   - !Sub ${SubjectPrefix}:pull_request
                   - !Sub ${SubjectPrefix}:ref:refs/heads/main
       Policies:
-        - PolicyName: invoke-nova-lite
+        - PolicyName: invoke-nova-models
           PolicyDocument:
             Version: '2012-10-17'
             Statement:
@@ -62,6 +62,10 @@ Resources:
                 Resource:
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-lite-v1:0
                   - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-lite-v1:0
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-pro-v1:0
+                  - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-pro-v1:0
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-2-lite-v1:0
+                  - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-2-lite-v1:0
 
 Outputs:
   RoleArn:

@@ -11,71 +11,50 @@ ln -s "$PWD/dist/cli/main.js" /usr/local/bin/evalkit   # once; remove with: rm /
 
 Run `pnpm build` again after changing the source.
 
-## Quick start: run, gate and review an agent (offline)
+## Quick start: run, gate and review a skill
 
-Everything in this walk-through uses a scripted model, so nothing is billed and it needs no
-credentials. It evaluates the support agent in `examples/support-agent/`.
+The example `examples/skill-eval/` evaluates a `unit-test` skill with a Nova Pro agent on Amazon
+Bedrock. These are real runs: they need AWS credentials for Bedrock in `us-east-1` and cost about
+$0.12 for the command below. It needs Node 25 or later. (`HARNESS=claude` runs Claude Code on your
+computer instead.)
 
 **1. Run the suite.** A suite is a `*.eval.ts` file: cases, failure modes, checks and thresholds.
 
 ```sh
-evalkit run examples/support-agent/support-agent.eval.ts --trials 2 --gate
+cd examples/skill-eval
+evalkit run unit-test.eval.ts --trials 3 --gate
 ```
 
-```text
-Suite: support-agent
-Cases: 34
-Trials per case: 2
-
-| failure mode | passed  | pass rate | 95% interval     | threshold | gate      |
-|--------------|---------|-----------|------------------|-----------|-----------|
-| wrong_answer | 68 / 68 | 100.0%    | 100.0% to 100.0% | 90.0%     | PASS      |
-| wrong_tools  | 68 / 68 | 100.0%    | 100.0% to 100.0% | 95.0%     | PASS      |
-| wasted_steps | 68 / 68 | 100.0%    | 100.0% to 100.0% | -         | not gated |
-```
-
-The run is saved as `results/support-agent-<time>.json` (see the result file below). The
-exit code is 0 when every gated failure mode held and 1 when one did not.
-
-**2. Make it fail on purpose.** `PROMPT=initial` runs the same agent with its weak prompt:
-
-```sh
-PROMPT=initial evalkit run examples/support-agent/support-agent.eval.ts --trials 2 --gate
-```
-
-```text
-| wrong_answer | 34 / 68 | 50.0%     | 35.3% to 67.6%   | 90.0%     | FAIL: below 90.0% |
-| wrong_tools  | 32 / 68 | 47.1%     | 32.4% to 64.7%   | 95.0%     | FAIL: below 95.0% |
-GATE FAILED: wrong_answer: below 90.0%
-```
+The output is a table with one row per failure mode: how many trials passed, the pass rate, a
+95% interval, the threshold and whether the gate held. The run is saved as
+`results/unit-test-skill-<time>.json` (see the result file below). The exit code is 0 when every
+gated failure mode held and 1 when one did not. `examples/skill-eval/README.md` shows the table
+from a real run and explains each failure mode.
 
 Add `--baseline results/<good run>.json` to also fail when a mode got worse than an earlier
-run, and `--markdown report.md` to write the table for a pull request comment.
+run, `--markdown report.md` to write the table for a pull request comment, and
+`SKILL=skills-v2/unit-test` to try another version of the skill.
 
-**3. Look at the traces that failed.** Export a review queue from the failed run, then open it:
-
-```sh
-evalkit review export examples/support-agent/support-agent.eval.ts --task open_coding \
-  --from results/support-agent-<time>.json
-```
-
-```text
-55 items in examples/support-agent/reviews/support-agent/open_coding-<time>/queue.jsonl
-(13 passing traces left out; --select all keeps them)
-```
+**2. Look at the traces that failed.** Export a review queue from the run, then open it:
 
 ```sh
-evalkit review serve examples/support-agent/reviews/support-agent/open_coding-<time>/queue.jsonl --annotator kim
+evalkit review export unit-test.eval.ts --task open_coding --from results/unit-test-skill-<time>.json
+evalkit review serve reviews/unit-test-skill/open_coding-<time>/queue.jsonl --annotator kim
 ```
 
-This serves a page on `http://127.0.0.1:4173` (`--port` changes it). For each trace press **P**
-(pass), **F** (fail, then type what went wrong first and press Enter) or **D** (defer). Labels are
-appended to `labels.jsonl` beside the queue as you go.
+`review export` prints where it wrote the queue (next to the suite file) and leaves out the
+passing traces; `--select all` keeps them. `review serve` serves a page on
+`http://127.0.0.1:4173` (`--port` changes it). For each trace press **P** (pass), **F** (fail,
+then type what went wrong first and press Enter) or **D** (defer). Labels are appended to
+`labels.jsonl` beside the queue as you go.
 
-**4. Turn the notes into failure modes.** Open **Group notes** in the page, sort the notes of
+**3. Turn the notes into failure modes.** Open **Group notes** in the page, sort the notes of
 failed traces into groups, give each a title, an id and what Fail and Pass mean, then press
 **Accept as failure modes**. That writes `failure-modes.json` next to the queue. Add each accepted
 mode to your suite with a check, and run again.
+
+The other full example, `examples/agentcore-support-agent/`, evaluates an agent deployed on AWS
+AgentCore from its traces; see its README.
 
 ### All commands
 
@@ -122,18 +101,6 @@ evalkit run unit-test.eval.ts [--case <id>] [--trials 3] [--gate] [--baseline <r
 
 Add `--markdown report.md` to write the same table as markdown, for a pull request comment.
 
-### In CI
-
-`.github/workflows/eval.yml` runs `examples/returns-desk` on every pull request and
-comments the per-failure-mode table, with `--gate` failing the check. It assumes an AWS
-role with OIDC, so no keys are stored: deploy `infra/github-actions-bedrock.yml` with
-`SubjectPrefix` set to the `sub_claim_prefix` that
-`gh api repos/OWNER/REPO/actions/oidc/customization/sub` reports (new repositories use an
-immutable subject that carries owner and repository ids), then set the repository **secret**
-`AWS_ROLE_ARN` to the stack's output (a secret, so the account id stays out of public logs).
-Only the repository owner's runs use the role. Commit a result file as
-`baselines/returns-desk.json` to make the pipeline fail on a regression from it.
-
 ### A simulated user
 
 For an agent that asks questions back, give a case a user to talk to:
@@ -155,9 +122,7 @@ mode of your own to fail conversations that hit the turn limit. Works with `clau
 headless, `agentCore` and `targets.subject` with a `converse()` method.
 
 With `claude` headless as the agent, set its role with `targets.headlessAgent({ instructions })`:
-headless runs are restricted, so a `CLAUDE.md` in the repo folder is ignored. A full example, where
-`claude` plays both the returns desk and the customer (about a cent a run), is
-`examples/claude-conversation/`.
+headless runs are restricted, so a `CLAUDE.md` in the repo folder is ignored.
 
 ### Reviewing traces
 

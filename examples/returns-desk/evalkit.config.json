@@ -1,8 +1,0 @@
-{
-  "bedrock": { "region": "us-east-1" },
-  "maxConcurrency": 2,
-  "budgetUsd": 1,
-  "prices": {
-    "us.amazon.nova-lite-v1:0": { "inputPerMillion": 0.06, "outputPerMillion": 0.24 }
-  }
-}

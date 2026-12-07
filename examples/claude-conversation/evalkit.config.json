@@ -1,6 +1,0 @@
-{
-  "budgetUsd": 0.15,
-  "maxConcurrency": 1,
-  "timeoutMs": 120000,
-  "agent": { "maxBudgetUsdPerRun": 0.05 }
-}

@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import type { AgentRunner } from '../agent-runners/agent-runner.ts';
+import type { AgentRunner, Harness } from '../agent-runners/agent-runner.ts';
 import { withRepoFiles } from '../datasets/repo.ts';
 import { failure, success, type Result } from '../result.ts';
 import { agentCoreSubject, type AgentCoreSettings } from '../subjects/agentcore.ts';
@@ -12,7 +12,7 @@ export type TargetContext = {
   // Folders a Target names are relative to the Suite file.
   readonly suiteFolder: string;
   readonly timeoutMs: number;
-  readonly agentRunner: (options: { maxBudgetUsd?: number }) => AgentRunner;
+  readonly agentRunner: (options: { maxBudgetUsd?: number; harness: Harness }) => AgentRunner;
 };
 
 export type PreparedTarget = { readonly subject: Subject; readonly startingFiles: Files };
@@ -27,7 +27,7 @@ export type Target = {
 const ready = (subject: Subject, startingFiles: Files = {}) => success({ subject, startingFiles });
 
 function headlessAgent(options: {
-  harness: 'claude';
+  harness: Harness;
   model: string;
   skillDir?: string;
   repoDir?: string;
@@ -41,14 +41,14 @@ function headlessAgent(options: {
     model,
     ...(skillDir === undefined ? {} : { skillDir }),
     async prepare({ suiteFolder, agentRunner }) {
-      if (harness !== 'claude') return failure(`harness "${String(harness)}" is not built; use "claude"`);
+      if (harness !== 'claude' && harness !== 'bedrock') return failure(`harness "${String(harness)}" is not built; use "claude" or "bedrock"`);
       let files: Files = {};
       if (repoDir !== undefined) {
         const seeded = await withRepoFiles({ input: '-', metadata: { repo: repoDir }, tags: [] }, suiteFolder);
         if (!seeded.ok) return seeded;
         files = seeded.value.metadata['files'] as Files;
       }
-      const runner = agentRunner(maxBudgetUsdPerRun === undefined ? {} : { maxBudgetUsd: maxBudgetUsdPerRun });
+      const runner = agentRunner({ harness, ...(maxBudgetUsdPerRun === undefined ? {} : { maxBudgetUsd: maxBudgetUsdPerRun }) });
       const skill = skillDir === undefined ? undefined : resolve(suiteFolder, skillDir);
       return ready(codingAgentSubject(runner, { model, ...(skill === undefined ? {} : { skill }), ...(instructions === undefined ? {} : { instructions }), ...(shell ? { shell } : {}) }), files);
     },

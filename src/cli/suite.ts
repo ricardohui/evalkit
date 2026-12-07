@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import type { AgentRunner } from '../agent-runners/agent-runner.ts';
+import type { AgentRunner, Harness } from '../agent-runners/agent-runner.ts';
 import type { ModelRunner } from '../model-runners/model-runner.ts';
 import { retrying } from '../model-runners/retrying.ts';
 import { failure, success, type Result } from '../result.ts';
@@ -22,7 +22,7 @@ export const isSuiteRun = (args: readonly string[]) => args.some((each) => /\.ev
 
 export type SuiteDependencies = {
   readonly runnerFor: (provider: Provider, config: Config) => ModelRunner;
-  readonly agentRunnerFor: (config: Config) => AgentRunner;
+  readonly agentRunnerFor: (config: Config, harness?: Harness) => AgentRunner;
 };
 
 const baselineSchema = z.object({
@@ -109,8 +109,8 @@ export async function suiteCommand(
   const prepared = await suite.target.prepare({
     suiteFolder: folder,
     timeoutMs,
-    agentRunner: ({ maxBudgetUsd = agent.maxBudgetUsdPerRun }) =>
-      agentRunnerFor({ ...config.value, agent: { maxBudgetUsdPerRun: maxBudgetUsd } }),
+    agentRunner: ({ maxBudgetUsd = agent.maxBudgetUsdPerRun, harness }) =>
+      agentRunnerFor({ ...config.value, agent: { maxBudgetUsdPerRun: maxBudgetUsd } }, harness),
   });
   if (!prepared.ok) return prepared;
 

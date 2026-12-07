@@ -79,7 +79,11 @@ export function testRules(): Scorer {
     } catch (error) {
       return binaryScore(false, `${path} is not valid TypeScript: ${(error as Error).message}`);
     }
-    const imported = nodes.filter((node) => node.type === 'ImportDeclaration').map((node) => (node['source'] as any).value);
+    const imports = nodes.filter((node) => node.type === 'ImportDeclaration');
+    const imported = imports.map((node) => (node['source'] as any).value);
+    const assertionNames = new Set(['assert', ...imports
+      .filter((node) => ['node:assert', 'node:assert/strict'].includes((node['source'] as any).value))
+      .flatMap((node) => (node['specifiers'] as any[]).map((specifier) => specifier.local.name as string))]);
     const tests = nodes.filter((node: any) => node.type === 'CallExpression' && ['test', 'it'].includes(node.callee.name));
     const problems = [
       ...['node:test', 'node:assert/strict'].filter((module) => !imported.includes(module)).map((module) => `does not import ${module}`),
@@ -87,7 +91,7 @@ export function testRules(): Scorer {
       ...tests.flatMap((test: any) => {
         const title = test.arguments[0]?.value ?? test.arguments[0]?.quasis?.[0]?.value.cooked ?? '';
         const asserts = [...nodesIn(test.arguments.at(-1))].some(
-          (node: any) => node.type === 'CallExpression' && rootName(node.callee) === 'assert');
+          (node: any) => node.type === 'CallExpression' && assertionNames.has(rootName(node.callee) ?? ''));
         return [
           ...(String(title).startsWith('should') ? [] : [`test "${title}" does not start with "should"`]),
           ...(asserts ? [] : [`test "${title}" has no assertion`]),

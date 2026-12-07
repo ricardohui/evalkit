@@ -3,6 +3,9 @@ import type { Result } from '../result.ts';
 import type { Trajectory } from '../subjects/trajectory.ts';
 import type { Usage } from '../types.ts';
 
+// Which agent does the work: Claude Code on this computer, or a Bedrock model with file tools.
+export type Harness = 'claude' | 'bedrock';
+
 export type AgentRequest = {
   readonly prompt: string;
   readonly folder: string;
