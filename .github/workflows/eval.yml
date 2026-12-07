@@ -1,6 +1,8 @@
-# Runs the skill example on Bedrock for every pull request from this repository, gates each
-# failure mode, and posts the table as a comment. AWS access comes from a role GitHub assumes
+# Runs both examples on AWS for every pull request from this repository (the skill example on
+# Bedrock, the AgentCore example against its deployed runtime), gates each failure mode, and
+# posts the tables as one comment. AWS access comes from a role GitHub assumes
 # with OIDC: create it from infra/github-actions-bedrock.yml, then set the secret AWS_ROLE_ARN.
+# The AgentCore runtime's ARN is the secret AGENT_RUNTIME_ARN (see examples/agentcore-support-agent).
 name: eval
 on:
   pull_request:
@@ -13,11 +15,11 @@ permissions:
   id-token: write
   pull-requests: write
 jobs:
-  skill-eval:
+  evals:
     # Only the repository owner's runs get the AWS role, and a fork never does.
     if: github.actor == github.repository_owner && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       AWS_REGION: us-east-1
     steps:
@@ -30,16 +32,23 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: us-east-1
-      - name: Run the suite
-        run: node dist/cli/main.js run examples/skill-eval/unit-test.eval.ts --config examples/skill-eval/evalkit.config.json --trials 3 --gate --markdown report.md
-      - name: Show the report
+      - name: Run the skill suite
+        run: node dist/cli/main.js run examples/skill-eval/unit-test.eval.ts --config examples/skill-eval/evalkit.config.json --trials 3 --gate --markdown skill-report.md
+      - name: Run the AgentCore suite
         if: always()
-        run: test -f report.md && cat report.md >> "$GITHUB_STEP_SUMMARY"
+        env:
+          AGENT_ARN: ${{ secrets.AGENT_RUNTIME_ARN }}
+        run: node dist/cli/main.js run examples/agentcore-support-agent/eval/support-agent.eval.mts --config examples/agentcore-support-agent/evalkit.config.json --gate --markdown agentcore-report.md
+      - name: Show the reports
+        if: always()
+        run: |
+          cat skill-report.md agentcore-report.md > report.md 2>/dev/null || true
+          test -s report.md && cat report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Comment on the pull request
         if: always() && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: test -f report.md && gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body-file report.md
+        run: test -s report.md && gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body-file report.md
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v4

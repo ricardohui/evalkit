@@ -15,7 +15,11 @@ A small shop support agent on Amazon Bedrock AgentCore Runtime, evaluated by `ev
 
 - `npm run eval` runs the Suite `eval/support-agent.eval.mts`: Pass or Fail per failure
   mode, gated by thresholds. Add `-- --trials 3` or `-- --baseline results/<earlier>.json`.
-  It has only been tried against local stand-ins, not the deployed agent.
+  Run against the deployed `improved` agent on 2026-12-07 it held both gates (wrong_tools 15 / 16,
+  wrong_answer 11 / 13). CI runs it on every pull request, using the repository secret
+  `AGENT_RUNTIME_ARN` (the `RuntimeArn` that `npm run deploy` prints) and the role in
+  `infra/github-actions-bedrock.yml`, which may invoke only runtimes named `evalkit_support_agent-*`.
+  Keep the `improved` variant deployed for CI, and run `npm run destroy` when you stop using it.
 - `npm run eval:dataset` runs the same cases as a dataset with scorers, a saved baseline
   and the dashboard. This is what the results below were measured with.
 
