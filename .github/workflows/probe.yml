@@ -1,0 +1,29 @@
+# Temporary: checks that headless claude can call Claude on Bedrock from a GitHub runner.
+name: probe
+on:
+  pull_request:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  claude-on-bedrock:
+    if: github.actor == github.repository_owner && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      AWS_REGION: us-east-1
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: actions/setup-node@v4
+        with: { node-version: 25 }
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude --version
+      - name: One tiny restricted call through Bedrock
+        env:
+          CLAUDE_CODE_USE_BEDROCK: '1'
+        run: |
+          mkdir work && cd work
+          claude -p --restricted --strict-mcp-config --no-session-persistence --model us.anthropic.claude-haiku-5-5 --max-budget-usd 0.05 --output-format json "Reply with exactly: ok" | python3 -c "import sys,json; d=json.load(sys.stdin); print('result:', d.get('result'), '| cost:', d.get('total_cost_usd'), '| error:', d.get('is_error'))"
