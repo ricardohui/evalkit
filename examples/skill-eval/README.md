@@ -112,3 +112,5 @@ cases are far too few to validate it (see "Validating a judge" in `harness/READM
 
 `src/agent-runners/agent-runner.ts` is the interface. opencode or Copilot each need one
 implementation of it and a name in `--agent`. Neither is built.
+
+The pipeline runs this example on every pull request from the repository owner.
