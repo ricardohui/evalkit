@@ -23,7 +23,8 @@ export function fileProductionStore(directory: string, { retentionDays = DEFAULT
   async function samples(): Promise<ProductionSample[]> {
     return (await read('samples.jsonl')).split('\n').flatMap((line) => {
       try {
-        return [JSON.parse(line) as ProductionSample];
+        const sample = JSON.parse(line) as Partial<ProductionSample>;
+        return Array.isArray(sample.verdicts) ? [sample as ProductionSample] : [];
       } catch {
         return [];
       }

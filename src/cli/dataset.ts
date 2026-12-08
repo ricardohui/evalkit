@@ -1,12 +1,11 @@
+import { isSuiteResult } from './compare-suite-runs.ts';
+import { failedCaseFrom } from './suite-failure.ts';
 import { identityOf } from '../runners/case-id.ts';
 import { parseArgs } from 'node:util';
-import { loadBaseline } from '../ci/baseline.ts';
 import { diffDatasets } from '../datasets/diff.ts';
-import { saveDataset, type DatasetSource } from '../datasets/loader.ts';
+import type { DatasetSource } from '../datasets/loader.ts';
 import { datasetStats } from '../datasets/operations.ts';
 import type { datasetRegistry } from '../datasets/registry.ts';
-import { generateCases } from '../datasets/synthetic.ts';
-import type { ModelRunner } from '../model-runners/model-runner.ts';
 import { failure, success, type Result } from '../result.ts';
 import type { Dataset } from '../types.ts';
 import { EXIT_PASSED, type CommandOutcome } from './outcome.ts';
@@ -14,15 +13,13 @@ import { EXIT_PASSED, type CommandOutcome } from './outcome.ts';
 export const DATASET_USAGE = [
   'usage: evalkit dataset register <file> --version <label> --changelog <text> [--name <name>]',
   '       evalkit dataset history <name>',
-  '       evalkit dataset add-failure <report.json> --case <caseId> --name <name> --version <label> --changelog <text> [--expected <text>]',
-  '       evalkit dataset generate <task description> --model <id> --out <file> [--count <n>] [--difficulty <word>] [--avoid <dataset>]',
+  '       evalkit dataset add-failure <suite-result.json> --case <caseId> --name <name> --version <label> --changelog <text> [--expected <text>]',
 ].join('\n');
 export const COMPARE_USAGE = 'usage: evalkit compare <datasetA> <datasetB>';
 
 type Dependencies = {
   readonly registry: ReturnType<typeof datasetRegistry>;
   readonly loadDataset: DatasetSource;
-  readonly runner: () => ModelRunner;
 };
 
 const done = (output: string) => success<CommandOutcome>({ output, exitCode: EXIT_PASSED });
@@ -39,18 +36,13 @@ export async function datasetCommand(args: string[], dependencies: Dependencies)
         name: { type: 'string' },
         case: { type: 'string' },
         expected: { type: 'string' },
-        model: { type: 'string' },
-        out: { type: 'string' },
-        count: { type: 'string' },
-        difficulty: { type: 'string' },
-        avoid: { type: 'string' },
       },
     });
   } catch (error) {
     return failure(`${(error as Error).message}\n${DATASET_USAGE}`);
   }
   const { values, positionals: [action, subject] } = parsed;
-  const { registry, loadDataset, runner } = dependencies;
+  const { registry, loadDataset } = dependencies;
   if (subject === undefined) return failure(DATASET_USAGE);
 
   const registered = async (dataset: Dataset) => {
@@ -70,35 +62,15 @@ export async function datasetCommand(args: string[], dependencies: Dependencies)
   }
   if (action === 'add-failure') {
     if (!values.name || !values.case) return failure(`--name and --case are required\n${DATASET_USAGE}`);
-    const report = await loadBaseline(subject);
-    if (!report.ok) return report;
-    const found = report.value.results.find((result) => result.caseId === values.case);
-    if (!found) return failure(`the report has no case ${values.case}`);
-    const current = await registry.load(values.name);
-    if (!current.ok) return current;
-    const { expected: oldExpected, ...evalCase } = found.evalCase;
-    const expected = values.expected ?? oldExpected;
-    const added = {
-      ...evalCase,
-      ...(expected === undefined ? {} : { expected }),
-      metadata: { ...evalCase.metadata, failed_output: found.output ?? null },
-      tags: [...new Set([...evalCase.tags, 'from-failure'])],
-    };
-    const kept = current.value.cases.filter((each) => identityOf(each) !== identityOf(added));
-    return registered({ name: values.name, cases: [...kept, added] });
-  }
-  if (action === 'generate') {
-    const count = Number(values.count ?? '10');
-    if (!values.model || !values.out || !Number.isInteger(count) || count < 1) return failure(DATASET_USAGE);
-    const avoid = values.avoid === undefined ? undefined : await loadDataset(values.avoid);
-    if (avoid && !avoid.ok) return avoid;
-    const cases = await generateCases(
-      { runner: runner(), model: values.model },
-      { task: subject, count, difficulty: values.difficulty ?? 'mixed', avoid: avoid?.value.cases.map((each) => each.input) ?? [] },
-    );
-    if (!cases.ok) return cases;
-    await saveDataset({ name: 'draft', cases: cases.value }, values.out);
-    return done(`wrote ${cases.value.length} draft cases to ${values.out}; check each one before relying on it`);
+    if (await isSuiteResult(subject)) {
+      const fromSuite = await failedCaseFrom(subject, values.case, values.expected);
+      if (!fromSuite.ok) return fromSuite;
+      const existing = await registry.load(values.name);
+      if (!existing.ok) return existing;
+      const kept = existing.value.cases.filter((each) => identityOf(each) !== identityOf(fromSuite.value));
+      return registered({ name: values.name, cases: [...kept, fromSuite.value] });
+    }
+    return failure(`${subject} is not a suite result\n${DATASET_USAGE}`);
   }
   return failure(DATASET_USAGE);
 }

@@ -1,15 +1,20 @@
 {
-  "judgeProvider": "bedrock",
-  "judgeModel": "us.amazon.nova-lite-v1:0",
-  "bedrock": { "region": "us-east-1" },
+  "bedrock": {
+    "region": "us-east-1"
+  },
   "resultsDir": "results",
-  "goldenDir": "results/golden",
-  "experimentsFile": "results/experiments.json",
   "cacheDir": "results/cache",
   "maxConcurrency": 4,
   "budgetUsd": 1,
   "prices": {
-    "us.amazon.nova-micro-v1:0": { "inputPerMillion": 0.035, "outputPerMillion": 0.14 },
-    "us.amazon.nova-lite-v1:0": { "inputPerMillion": 0.06, "outputPerMillion": 0.24 }
-  }
+    "us.amazon.nova-micro-v1:0": {
+      "inputPerMillion": 0.035,
+      "outputPerMillion": 0.14
+    },
+    "us.amazon.nova-lite-v1:0": {
+      "inputPerMillion": 0.06,
+      "outputPerMillion": 0.24
+    }
+  },
+  "suiteExperimentsFile": "results/suite-experiments.json"
 }

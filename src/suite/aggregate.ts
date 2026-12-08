@@ -74,7 +74,12 @@ export function gateMode(
   threshold: Threshold | undefined,
   trials: number,
   baseline: number | undefined,
+  // A drop from the baseline of more than this fails, whatever the noise.
+  strictDrop?: number,
 ): ModeGate {
+  if (strictDrop !== undefined && baseline !== undefined && mode.rate !== null && mode.rate < baseline - strictDrop) {
+    return { status: 'FAIL', reason: `down from ${percent(baseline)} by more than ${strictDrop * 100} points` };
+  }
   if (baseline !== undefined && mode.interval && baseline > mode.interval.high) {
     return { status: 'FAIL', reason: `regression from ${percent(baseline)}` };
   }

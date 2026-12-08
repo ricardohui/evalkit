@@ -26,34 +26,22 @@ Priority: **M** = built in this release. **X** = an extension; built after all M
 | ID | P | Requirement |
 |---|---|---|
 | REQ-010 | M | A Subject takes an Eval Case input and returns an output, or a typed failure, with optionally Retrieved Contexts, a Trajectory, and token/cost usage. |
-| REQ-011 | M | Built-in prompt Subject: system prompt plus model on any Model Runner. Custom Subjects are loaded from a TypeScript or JavaScript module given as `path#export`. A Run without a Subject is a usage error. |
-| REQ-012 | M | Model Runner adapter for `claude` headless. Input tokens include cache creation and cache reads; the CLI's reported cost is recorded. |
-| REQ-013 | M | Model Runner adapter for AWS Bedrock. |
 | REQ-014 | M | The Model Runner interface and its contract tests are exported so a third party can add a provider (for example opencode) and register it in code. No plugin loader. |
 | REQ-015 | M | Model calls have a timeout (default 120 s) and retry transient failures (default 2 retries). |
-| REQ-016 | M | A setting a Model Runner cannot honour (for example temperature on `claude` headless) is recorded in the Report as not applied. |
 
 ## 3. Runs and Reports
 | ID | P | Requirement |
 |---|---|---|
-| REQ-020 | M | A Run applies every Scorer to every case's output and records output, Scores with reasons, latency, usage and Case Outcome. |
 | REQ-021 | M | A Subject failure makes the case **errored**; it is not scored. A Scorer failure is a Scorer Error; it contributes no value to any average. |
 | REQ-022 | M | A case passes if it has no errors, at least one applicable Score, the mean of applicable Scores is at least the pass threshold (default 0.7), and every Scorer marked *required* passed. |
 | REQ-023 | M | A case with a Scorer Error is errored. A case where every Scorer is Not Applicable is errored with that reason. |
-| REQ-024 | M | The Report holds total, passed, failed, errored, Pass Rate (passed / total), per-Scorer average with its applicable, not-applicable and error counts, average latency, and breakdown by Tag. |
 | REQ-025 | M | A Run with more than 5% errored cases is flagged unreliable. |
-| REQ-026 | M | Every Report is saved as JSON with enough to reproduce it: dataset name, version and checksum, Subject and prompt version, models, Scorer configurations, thresholds, time. |
-| REQ-027 | M | Cases run concurrently up to a limit (default 5); Report order matches Dataset order. |
-| REQ-028 | M | Tiered runs: cheap Scorers first; when their mean is below 0.3 the expensive ones are skipped, the case fails, and the skip is recorded and counted. |
-| REQ-029 | M | A Score cache keyed by Scorer name and configuration, judge model, input, output, Expected and relevant metadata. In-memory layer (last 1000) over a file layer; hit rate reported; entries unused for 30 days are removed. Errors are never cached. |
-| REQ-030 | M | Settings come from an optional `evalkit.config.json` (or `--config`) validated on load: directories (`datasets`, `results`, `golden`), models, concurrency, timeout, retries, pass threshold, regression tolerance (0.05). |
 
 ## 4. Deterministic Scorers
 Every Scorer has a unique name, a type (binary, numeric, likert, categorical), a threshold (default 0.5) and yields Score values in 0..1; likert is normalised as score / 5. A Scorer whose required input (Expected or a metadata key) is absent is Not Applicable.
 
 | ID | P | Requirement |
 |---|---|---|
-| REQ-040 | M | ExactMatch: equality after trimming, case-insensitive by default; both options configurable. |
 | REQ-041 | M | Contains (case-insensitive by default), ContainsAny (listed items), RegexMatch (search). An invalid pattern is rejected at construction. |
 | REQ-042 | M | ContainsAll: fraction of `metadata.required_facts` found; passes only when all are found unless a lower threshold is set. |
 | REQ-043 | M | LevenshteinSimilarity: `1 - distance / longer length` on trimmed lowercased text, pass at 0.8. |
@@ -67,15 +55,8 @@ Every Scorer has a unique name, a type (binary, numeric, likert, categorical), a
 ## 5. Judges and calibration
 | ID | P | Requirement |
 |---|---|---|
-| REQ-050 | M | A Judge grades input, output, optional Expected against a Rubric. Criteria have name, description, weight (1.0) and scale (default "1=terrible, 2=poor, 3=acceptable, 4=good, 5=excellent"). Default Rubric: Correctness .4, Completeness .3, Clarity .2, Conciseness .1. |
-| REQ-051 | M | The reply must carry a 1..5 score and reasoning for every Criterion. The Score is the weighted mean / 5 and passes at the Rubric's pass score (default 3.5). A missing criterion, out-of-range value, unparseable reply or call failure is a Scorer Error. |
 | REQ-052 | M | The judged input and output are delimited as data, so instructions inside them are not addressed to the Judge. |
-| REQ-053 | M | Default judge temperature 0 and 4096 max tokens (see REQ-016). Judge usage and cost are reported separately from Subject usage. |
-| REQ-054 | M | Warn when the Judge model equals the Subject model. |
 | REQ-055 | M | Length-normalised Judge: when output exceeds twice the Expected length, subtract 0.01 per 100 excess characters, at most 0.2. |
-| REQ-056 | M | Consensus Judge: median over several judge configurations (mean of the middle two when even), reporting all scores and spread; spread of 0.4 or more is flagged for human review. A failed judge is excluded and listed; fewer than two successes is a Scorer Error. |
-| REQ-057 | M | Calibration report over human and judge scores (1..5): count, agreement within 1 point, mean absolute error, Pearson correlation (undefined when either side has no variance), bias, disagreements; compared with targets (agreement > 80%, correlation > 0.7, bias within ±0.3, MAE < 0.8). Saved with Rubric and model version. |
-| REQ-058 | M | Warn when a Run uses a judge model differing from the one that produced the Baseline or latest calibration (judge drift). |
 | REQ-059 | X | Position-debiased pairwise Judge. |
 
 ## 6. Retrieval evaluation
@@ -88,7 +69,6 @@ Retrieved Contexts come from the Subject's result, or from `metadata.retrieved_c
 | REQ-062 | M | Answer completeness with addressed and missing aspects, pass 0.7. |
 | REQ-063 | M | Context recall against `metadata.ground_truth_contexts` by word-set Jaccard similarity (match at 0.8), pass 0.7, listing misses. |
 | REQ-064 | M | For REQ-060..062, malformed model replies are Scorer Errors. Per-category relevance thresholds may be set in case metadata. |
-| REQ-065 | M | Diagnose each case as retrieval, generation, both or no problem, with the advised fix, and report the share of each. |
 | REQ-066 | M | A case marked unanswerable passes only if the Subject declines. |
 | REQ-067 | X | Chunk attribution: which context supports each answer sentence. |
 
@@ -97,28 +77,15 @@ Agent Scorers read the Trajectory the Subject returns. Without one they are Not 
 
 | ID | P | Requirement |
 |---|---|---|
-| REQ-070 | M | Tool call correctness against `metadata.expected_tools`, counting repeated calls; unordered or strict order (longest common subsequence / expected); pass 0.8; reports missing and extra. An empty expected list means no tool may be called. |
 | REQ-071 | M | When `metadata.expected_args` is given, arguments of matched calls are checked and mismatches fail the Score. |
-| REQ-072 | M | Trajectory efficiency from model iterations, tool calls against the expected number, redundant calls and tool errors; an optimal trajectory scores 1.0; pass 0.5. Honours `max_iterations` (default 10, per-case override) and max tool calls (default 5). |
 | REQ-073 | M | Multi-turn coherence Judge (contradiction, repetition, context loss, goal drift, logical flow), pass 0.7, listing issues. |
 | REQ-074 | M | Task completion Judge on the 1, .75, .5, .25, 0 scale, pass 0.75. |
 | REQ-075 | M | Expected tools unknown to the agent's tool list mark the case stale: excluded from scoring and reported. Infrastructure tool errors are separated from agent errors and not penalised. |
-| REQ-076 | M | Report tokens and cost per Trajectory and flag those over a per-request budget. |
-| REQ-077 | M | Report Pass Rate by `metadata.category`. |
 | REQ-078 | X | (Built for suites as REQ-208..211.) User simulator for multi-turn cases, subtask completion, agent profiler, trajectory comparison. |
 
 ## 8. Regression, gating and prompts
 | ID | P | Requirement |
 |---|---|---|
-| REQ-080 | M | Save a Report as Baseline. Cases are matched by a stable identity derived from the whole input (or an explicit case id). |
-| REQ-081 | M | Compare a Report with the Baseline: Regression on any metric dropping more than Tolerance, any new failure, or a Scorer that disappeared. List metric deltas, new failures and new passes. |
-| REQ-082 | M | A missing Baseline, or one from a different Dataset or version, is an explicit error and never a silent pass. |
-| REQ-083 | M | Markdown report: counts, Scorer averages, regression analysis, up to 10 new failures and passes, up to 20 failed cases collapsed; a plain-language summary mapping Tags to scenarios and Scorers to quality dimensions. |
-| REQ-084 | M | Gate: fail on Regression, Pass Rate below minimum (default 0.8), or an unreliable Run. The gate applies when a Baseline or a minimum Pass Rate is given. An unreliable Run cannot be saved as a Baseline. Exit codes: 0 pass, 1 gate failed, 2 usage or configuration error. |
-| REQ-085 | M | Gate presets: pre-merge (deterministic only), nightly (with Judges), release (consensus Judge, tolerance 0.02, zero new failures, lists the five lowest-scoring passing cases for human review). Against a Baseline, Scorers a preset leaves out are ignored and the Baseline's case outcomes are worked out again without them. A failed gate names the causes of a Regression. |
-| REQ-086 | M | Measure variance over repeated Runs (default 3) and suggest a Tolerance. Flag cases that flip between passing and failing. |
-| REQ-087 | M | Compare two Subjects on one Dataset: per-Scorer and latency deltas, flipped cases side by side; a winner is declared only when at least 3 cases flip in net. |
-| REQ-088 | M | Prompt registry: immutable Prompt Versions with author, changelog and eval Pass Rate; load current or named; history. |
 | REQ-089 | M | Ship a GitHub Actions example (fast checks, then full eval with PR comment, then weekly dashboard) and a pre-commit example, both invoking the real CLI. |
 
 ## 9. Human annotation
@@ -126,13 +93,6 @@ Annotation scores are entered and stored on the 1..5 scale.
 
 | ID | P | Requirement |
 |---|---|---|
-| REQ-090 | M | Create a Batch from failures, from Scorer disagreement (spread at least 0.3, largest first), or by random sample; default mix 70% failures, 30% passes; at most 50 items, with stable case identity. |
-| REQ-091 | M | Annotate in the terminal: score, optional label and reasoning, skip, quit. Each answer is saved immediately. Resuming skips only what this annotator has done, so two people can annotate one case. |
-| REQ-092 | M | Track completion; a Batch is complete only when every item has an Annotation. Export and import as JSON with full provenance. |
-| REQ-093 | M | Agreement report: exact and within-one rates, mean spread, Cohen's kappa (pass = 3 or more, same two annotators), problem cases (spread over 2 points), against targets within-one > 80%, mean spread < 1.5 points, problem cases < 10%. |
-| REQ-094 | M | Turn Annotations into calibration cases (REQ-057) and into Golden Dataset candidates (average at least 4, spread at most 2 points, two or more annotators, Expected present). |
-| REQ-095 | M | Hide Gold Questions (10-20%) in Batches, report each annotator's agreement with them, and flag those under 75%. |
-| REQ-096 | X | Guided annotation: show automated Scores, record overrides, report override rate per Scorer. |
 
 ## 10. Production
 The harness is a library here; routing live traffic belongs to the host application.
@@ -142,17 +102,16 @@ The harness is a library here; routing live traffic belongs to the host applicat
 | REQ-100 | M | Guardrails return allow, modify or block with reason and latency: profanity (whole words), length (block, or truncate within the limit), PII for email, phone, SSN and card (redact or block), topic keywords. No model calls. |
 | REQ-101 | M | A Guardrail pipeline runs in order, passes modified text onward, stops at the first block, returns empty output when blocked, and records every trigger. A crashing Guardrail blocks. |
 | REQ-102 | M | Sample requests deterministically by request id at a configured rate (default 5%), or at different rates per stratum. |
-| REQ-103 | M | Scrub PII from input and output before a Sample is stored. Scorer failures are recorded and never reach the host request. |
+| REQ-103 | M | `monitor({ store, suite })` assesses each sampled request with the suite's assessors (code assessors; judge assessors need a `modelRunner`) and stores a verdict (pass, fail or error, with reason) per assessor, grouped by failure mode. It scrubs PII from input and output before assessing and storing. An assessor that fails is recorded as an error and never reaches the host request. |
 | REQ-104 | M | Stored Samples older than the retention period (default 30 days) are deleted automatically. |
-| REQ-105 | M | Quality Windows hold sample count, per-Scorer averages and Pass Rate (share of passing Samples). Alerts need at least 20 Samples (configurable); default Pass Rate threshold 0.8. Keep trend history. |
-| REQ-106 | M | Layered alerting: daily digest; warning when the 4 h window breaches but the 24 h does not; critical when the 24 h window breaches in two consecutive windows. Alerts are logged with an outcome (real, transient, false alarm). |
-| REQ-107 | M | For a critical Alert, list the lowest-scoring Samples and compare input characteristics with a baseline window. |
-| REQ-108 | M | Shadow Comparison and canary check: promote or roll back decision from both sets of Scores, refusing to decide under 200 Samples. |
+| REQ-105 | M | Quality Windows hold the sample count and, per failure mode, passed, scored and pass rate. A failure mode alerts only with at least 20 scored samples (configurable); its bar is the suite's `minPassRate` for it, else 0.8. Keep trend history. Samples stored before verdicts existed are ignored. |
+| REQ-106 | M | Layered alerting, per failure mode: daily digest; warning when the mode's 4 h window breaches but its 24 h does not; critical when its 24 h window breaches in two consecutive windows. Alerts name the failure mode and are logged with an outcome (real, transient, false alarm). `evalkit monitor check <file.eval.ts>` reads the failure modes and bars from the suite. |
+| REQ-107 | M | For a critical Alert, list the samples that failed that failure mode and compare input characteristics with a baseline window. |
+| REQ-108 | M | Shadow Comparison and canary check: promote or roll back from both sets of verdicts, rolling back when any failure mode the current version was scored on fell by more than the tolerance (or is no longer scored), and refusing to decide under 200 Samples. |
 
 ## 11. Cost
 | ID | P | Requirement |
 |---|---|---|
-| REQ-110 | M | Record every model call (Subject and Judge): purpose, model, tokens, cost, case. Report totals by Scorer, model and purpose. |
 | REQ-111 | M | Cost is the Model Runner's reported figure, else an estimate from a configurable price table, else shown as unknown. Never an invented default rate. |
 | REQ-112 | M | A budget stops a Run before starting further cases once reached; the Report is marked incomplete and cannot pass a Gate. |
 | REQ-113 | X | Compare cost, time and Pass Rate across run configurations; recommend one within a budget. |
@@ -160,22 +119,17 @@ The harness is a library here; routing live traffic belongs to the host applicat
 ## 12. Experiments and migration
 | ID | P | Requirement |
 |---|---|---|
-| REQ-120 | M | Record Experiments: id, description, time, Prompt Version, model, Pass Rate, Scorer averages, regression flag, notes. Show history and the best Experiment on the same Dataset Version. |
-| REQ-121 | M | Saving a new Baseline is an explicit action, never a side effect of running. |
-| REQ-122 | M | Migration check of old against new Subject: safe only if Pass Rate and every Scorer average are within Tolerance; list regressed and improved cases, latency and cost. |
 | REQ-123 | X | Sprint summary: Pass Rate trend per Tag, best and worst categories. |
 
 ## 13. Interfaces, dashboard and portability
 | ID | P | Requirement |
 |---|---|---|
-| REQ-130 | M | A CLI installed as `evalkit`, with `validate <dataset>` and `run <dataset>` with Subject, Scorer selection, `--golden`, `--save-golden`, `--output text\|markdown`, `--min-pass-rate`, `--length-max`. Default Scorers: ExactMatch and Contains. |
+| REQ-130 | M | A CLI installed as `evalkit` with `run <suite>`, `validate <dataset>` and `compare <a> <b>`. `run` takes a suite file only; a dataset is refused with exit code 2 and a message. |
 | REQ-131 | M | CLI `compare <a> <b>` reports each Dataset's stats and the case-level differences. |
-| REQ-132 | M | CLI commands for Subject comparison, dataset registry, annotation, calibration and dashboard. |
-| REQ-133 | M | Self-contained HTML dashboard from saved Reports: latest metrics, Pass Rate trend, Scorer breakdown, failed cases, regressions highlighted, past 4 weeks by default. All content is escaped. |
+| REQ-132 | M | CLI commands for the dataset registry, prompts, experiments, the dashboard and run comparison. |
 | REQ-134 | M | The dashboard also shows Quality Windows, Alert history and the five lowest-scoring Samples per window. |
 | REQ-135 | M | A public library API exposing Datasets, Scorers, Runs, Judges, gating and Experiments, versioned semantically. |
-| REQ-136 | M | Datasets, Annotations, per-case results and Scorer configurations are all exportable as JSON. |
-| REQ-137 | M | Documentation: quickstart, Scorer cookbook, annotated dataset template, annotation guideline template. |
+| REQ-137 | M | Documentation: quickstart (a suite that runs), Scorer cookbook, annotated dataset template. |
 
 ## 14. Case study
 | ID | P | Requirement |
@@ -184,10 +138,7 @@ The harness is a library here; routing live traffic belongs to the host applicat
 ## 15. Agent Subjects: own code and AgentCore
 | ID | P | Requirement |
 |---|---|---|
-| REQ-150 | M | A documented, language-neutral JSON format for a Trajectory (steps, tool calls with arguments, result, latency, error and error origin, iterations, usage), validated on receipt. A malformed Trajectory makes the case errored. |
 | REQ-151 | M | A Trajectory recorder that wraps an agent's tool functions and produces the REQ-150 format. |
-| REQ-152 | M | AgentCore Runtime Subject: invoke a deployed agent by ARN and optional qualifier, a fresh session per case, a configurable mapping from case input to request payload, streaming and non-streaming replies. Invocation failures are typed errors. |
-| REQ-153 | M | The AgentCore Subject reads the Trajectory from the agent's reply when the agent includes it (REQ-150). Otherwise agent Scorers are Not Applicable. |
 | REQ-154 | M | The AgentCore Subject can instead build the Trajectory from the agent's OpenTelemetry spans in CloudWatch, waiting a bounded time for them to arrive; missing spans make the case errored. Built after REQ-153. |
 
 ## 17. AgentCore showcase
@@ -196,19 +147,14 @@ The harness is a library here; routing live traffic belongs to the host applicat
 | REQ-170 | M | An Eval Case may hold several Turns, sent in one session. The last reply is scored, and the Trajectory covers all Turns. |
 | REQ-171 | M | A deployable example support agent on AgentCore Runtime with a model loop, read and write tools, policy retrieval, short-term memory, a guardrail and OpenTelemetry tracing, defined by one CDK stack of its own. |
 | REQ-172 | M | Documented span names and attributes from which REQ-154 reads tool calls, arguments, results, errors, retrieved contexts, iterations and token usage. |
-| REQ-173 | M | One command evaluates the deployed example with a dataset of about 15 cases; a weak and an improved version are compared through the gate with an HTML report; a guide explains how to do the same for another agent; the stack can be destroyed. |
-| REQ-174 | S | The console report lists only the scorers that failed or errored for a failing case. |
+| REQ-173 | M | One command evaluates the deployed example with a suite of about 15 cases; a weak and an improved version are compared through the gate; a guide explains how to do the same for another agent; the stack can be destroyed. |
 
 ## 16. Skill evaluation
 The Subject is a coding agent with the skill installed. The first Agent Runner is `claude` headless; opencode and Copilot CLI may follow, behind the same interface. The `claude` event format was checked by real runs (2.1.336); the others have not been.
 
 | ID | P | Requirement |
 |---|---|---|
-| REQ-160 | M | For each case, create a new working folder, install the skill and fixture files, run the agent CLI headless with a timeout, and turn its JSON events into a Trajectory. The user's own skill and agent configuration must not leak into the run. |
 | REQ-161 | M | Report whether the skill loaded, scored against whether the case expects it to, including unrelated requests that must not trigger it. If the CLI does not reveal skill loading, this is Not Applicable. |
-| REQ-162 | M | Outcome Scorers on the working folder: file exists, file contains, command succeeds. |
-| REQ-163 | M | Compare runs with and without the skill, or between two versions of it (REQ-087). |
-| REQ-164 | M | Repeat each case a configurable number of times (default 3) and report the pass fraction per case. |
 | REQ-165 | M | Agent commands run with an explicit permission allowlist. Documentation states that a working folder is not a sandbox. |
 
 ## 18. Eval suites
@@ -259,6 +205,14 @@ A Suite is a TypeScript file that imports the Harness, written the way a unit te
 | REQ-217 | S | `targets.headlessAgent({ harness: 'bedrock', model })` runs a Bedrock model as an agent in the case's folder: a Converse tool loop with Read, Write, Edit, Glob and Grep confined to that folder (never outside it by `..`, an absolute path or a symbolic link), a Skill tool that returns the skill's instructions and sets `skillLoaded`, the instructions as system prompt, sessions for conversations, a cap of 25 model calls, a token budget priced from `prices`, retries on throttling, and no shell. Its trajectory has the same shape as the claude harness's. |
 | REQ-218 | S | A suite using the bedrock harness runs through the real CLI wiring with a skill, writes files, is judged by the same checks as the claude harness, records tokens and cost, and fails the gate when a failure mode fails. |
 | REQ-219 | S | `eval.yml` runs the skill example (Nova Pro agent, Nova 2 Lite judge, 3 trials) and the AgentCore example (against its deployed runtime, whose ARN is a repository secret) for every pull request from this repository, each with `--gate`; the second still runs when the first fails its gate. It posts both failure mode tables as one comment that later runs update, and keeps the saved results. It gates skill_misfired, edited_source, wrong_answer and rules_ignored; tests_fail and the unvalidated judge are reported only. The CI role (`infra/github-actions-bedrock.yml`) may call only the Nova models the examples use, invoke runtimes named evalkit_support_agent-* and read the aws/spans log group. Pull requests from forks and other users never get the role. |
+| REQ-220 | S | A suite run remembers each judge verdict on disk (`cacheDir`, off with `"cache": false` or `--no-cache`), keyed by judge provider, model, the judge's instructions and examples, and everything it was shown. A repeat of the same question is not asked again and costs nothing; a failed judge call is not remembered. |
+| REQ-221 | S | `evalkit compare-runs a.json b.json` on two results of one suite reports, per Failure Mode, both pass rates, the difference in points with a 95% interval (whole cases resampled) and a verdict (better, worse, no clear difference, not in both runs), then the cases whose pass count changed. Results of different suites are refused with exit code 2. |
+| REQ-222 | S | `targets.headlessAgent({ prompt: 'name@label' })` gives the agent the text of that registered prompt version as its instructions (`'name'` takes the latest), and the suite result records the version used as `target.prompt`. An unregistered prompt or version, or `prompt` together with `instructions`, stops the run with exit code 2 before any case runs. |
+| REQ-223 | S | Every suite run is appended to the suite experiments log (`suiteExperimentsFile`, default `suite-experiments.json`) with its time, suite, optional `--experiment` description, target (label, model, prompt version), case and trial counts, cost, and for each failure mode its passed and scored counts and rate. `evalkit experiments` lists them, one line each. |
+| REQ-224 | S | `evalkit dashboard` shows the suite experiments of the period: for each suite and failure mode a pass rate trend chart and a table of runs (time, description, target, prompt version, pass rate with counts, cost), escaped as text, with no case inputs or outputs. Saved suite results in `resultsDir` are not reported as files that are not reports. |
+| REQ-225 | S | `fromDataset('name@label')` gives a suite the cases of a registered dataset version (`'name'` takes the latest): input, earlier turns and expected answer become the case's message, earlier turns and reference, and text metadata plus tags become its `tags`. The suite result, the experiments log, `evalkit experiments` and `compare-runs` record or show the version as `dataset`. An unregistered version stops the load with the registry's message. |
+| REQ-226 | S | `evalkit dataset add-failure <suite result> --case <id> --name <dataset> --version <label> --changelog <text> [--expected <text>]` registers a new version of the dataset with that case added: its input, tag `from-failure`, the answer that went wrong as `failed_output`, and the expected answer if given. The case is taken from a trial that failed, else the first. A case the result lacks is refused with exit code 2. Suite trials record the case input for this. |
+| REQ-227 | S | `evalkit run <suite> --preset pre-merge|nightly|release` always gates. pre-merge runs only the code assessors, runs no judge, and names the failure modes it skipped because only judges assess them. nightly runs everything. release runs everything, and refuses to start (exit code 2) without `--baseline` or with fewer than 3 trials; it fails a failure mode whose pass rate is more than 2 points below its baseline rate. An unknown preset is refused with exit code 2. |
 
 Not planned yet: failure-mode discovery and review tools, an HTTP target, a container sandbox, opencode and Copilot targets, production scoring.
 
@@ -359,3 +313,15 @@ Where an obvious implementation would be defective, the harness implements the i
 - 2026-12-07: Added REQ-217 and REQ-218. Reason: Bedrock refuses Anthropic models for the user's AWS account, so the skill example needs an agent that runs on Nova to be evaluated in CI.
 - 2026-12-07: Added REQ-219. Reason: the user wants the skill example to run in CI; Claude is unavailable on Bedrock for the account, so it runs on Nova.
 - 2026-12-07: Changed REQ-219 to cover the AgentCore example as well. Reason: the user wants both examples to run locally and in CI.
+- 2026-12-07: Added REQ-220. Reason: suite mode should have the judge cache that dataset mode has, as a step toward removing dataset mode.
+- 2026-12-07: Added REQ-221. Reason: suite mode needs the run comparison that dataset mode has, for prompt, skill and model A/B.
+- 2026-12-07: Added REQ-222. Reason: suites should use the prompt registry that dataset mode has, so prompt versions can be compared.
+- 2026-12-07: Added REQ-223. Reason: suites need the experiments history that dataset mode has; the dashboard will read it.
+- 2026-12-07: Added REQ-224. Reason: the dashboard should show suite runs, the mode that will remain once dataset mode is removed.
+- 2026-12-07: Added REQ-225. Reason: suites should use the versioned datasets that dataset mode has.
+- 2026-12-07: Added REQ-226. Reason: a failing suite trace should be promotable into the next dataset version, as in dataset mode.
+- 2026-12-07: Added REQ-227. Reason: the user wants the release checks (presets) kept, so suites need them before dataset mode is removed.
+- 2026-12-07: Changed REQ-103, REQ-105, REQ-106, REQ-107 and REQ-108. Monitoring now assesses with a suite's assessors and works per failure mode, not on scorer averages. Reason: the user wants monitoring on suites so dataset mode can be removed. Samples stored before this change are ignored; `monitor check` now needs the suite file.
+- 2026-12-07: Removed REQ-011, REQ-012, REQ-013, REQ-016, REQ-020, REQ-026, REQ-030, REQ-040, REQ-050, REQ-053, REQ-054, REQ-057, REQ-058, REQ-070, REQ-072, REQ-077, REQ-080, REQ-081, REQ-082, REQ-083, REQ-084, REQ-085, REQ-086, REQ-087, REQ-088, REQ-090, REQ-120, REQ-121, REQ-122, REQ-133, REQ-136, REQ-150, REQ-152, REQ-153, REQ-160, REQ-162, REQ-163, REQ-164. Reason: they described dataset mode (dataset runs, scorer and golden flags, calibration, annotation, reports, regression checks against golden files, the dataset skill path and the dataset AgentCore run), which was removed in 0.2.0 (ADR 0006); suites cover the same needs through REQ-180 onward, REQ-220..227 and REQ-103/105..108. Their tests were deleted with it.
+- 2026-12-07: Removed the config settings goldenDir, passThreshold, regressionTolerance, judgeModel, judgeProvider, requestBudgetUsd, releaseJudgeModels, experimentsFile, scenarios and dimensions; a config that names one is refused. Version 0.2.0.
+- 2026-12-07: Removed REQ-024, REQ-027, REQ-028, REQ-029, REQ-051, REQ-056, REQ-065, REQ-076, REQ-091, REQ-092, REQ-093, REQ-094, REQ-095, REQ-096, REQ-110, REQ-174. Reason: they described dataset-mode reports, tiered runs, the score cache, the rubric and consensus judges, retrieval diagnosis, the per-request cost flag, terminal annotation and agreement, per-scorer cost totals and the dataset console report, all removed in 0.2.0 (ADR 0006). Changed REQ-130, REQ-132, REQ-137 and REQ-173 to describe the suite-only CLI and docs.

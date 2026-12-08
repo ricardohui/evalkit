@@ -1,4 +1,4 @@
-// Ready-made checks. They reuse the Scorers, so a Suite and a Dataset run judge alike.
+// Ready-made checks. They reuse the Scorers, so a check and the scorer it wraps judge alike.
 import { runNodeTests } from '../sandbox/node-tests.ts';
 import { toolCorrectness } from '../scorers/agent.ts';
 import type { Scorer } from '../scorers/base.ts';

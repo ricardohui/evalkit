@@ -67,7 +67,12 @@ AgentCore from its traces; see its README.
 | `evalkit labels ingest <suite> --queue <queue.jsonl> <labels.jsonl>...` | Merge labels from any reviewer |
 | `evalkit review export <suite> --task gold --mode <id> --from <result.json>` | Make a queue to label one judged mode in the web page, then `review serve` and `labels ingest` |
 | `evalkit validate-judge <suite> --mode <id> --dev\|--freeze` | Measure a judge against your labels |
-| `evalkit run <dataset> --subject\|--model\|--agentcore ...` | Run a plain dataset (see Plain datasets below) |
+| `evalkit run <suite> --preset pre-merge\|nightly\|release` | Run a suite as a cheap check, a full run, or a strict release gate |
+| `evalkit compare-runs <a.json> <b.json>` | Compare two results of a suite per failure mode |
+| `evalkit experiments`, `evalkit dashboard` | List suite runs, draw them over time |
+| `evalkit monitor check <suite>` | Check sampled production traffic against the suite's failure modes |
+| `evalkit dataset register\|history\|add-failure`, `evalkit compare`, `evalkit validate` | Versioned datasets for suites |
+| `evalkit prompt register\|history\|show` | Versioned prompts for suites |
 
 Exit codes: 0 passed, 1 a gate or check failed, 2 a usage or configuration error.
 
@@ -123,6 +128,8 @@ headless, `agentCore` and `targets.subject` with a `converse()` method.
 
 With `claude` headless as the agent, set its role with `targets.headlessAgent({ instructions })`:
 headless runs are restricted, so a `CLAUDE.md` in the repo folder is ignored.
+
+To keep the instructions as a versioned prompt, register them (`evalkit prompt register support prompt.md --version v2 --author you --changelog "..."`) and name them with `targets.headlessAgent({ prompt: 'support@v2' })` (`'support'` takes the latest). The result records the version, so `evalkit compare-runs` shows which prompt each result used. Give either `prompt` or `instructions`, not both.
 
 ### Reviewing traces
 
@@ -387,71 +394,27 @@ The built-in page (`evalkit review serve`) also offers `/queue` and `/labels` as
 want to build a front end over its server rather than the files, but the files are the
 supported contract.
 
-## Plain datasets and other commands
-
-The commands below run a plain dataset (cases in a JSON file) rather than a suite.
+## Presets and comparing runs
 
 ```sh
-evalkit validate templates/classification.json
-
-# a prompt, run through `claude` headless
-evalkit run dataset.json --model claude-haiku-5-5 --system-prompt "Answer in one word."
-
-# your own code: a module export taking the input and returning a string or { output, usage? }
-evalkit run dataset.json --subject ./agent.ts#answer --scorer exact_match --scorer '!length_max:200'
-
-# save a baseline, then gate later runs against it
-evalkit run dataset.json --subject ./agent.ts --golden golden/baseline.json --save-golden
-evalkit run dataset.json --subject ./agent.ts --golden golden/baseline.json --output markdown
-```
-
-```sh
-# a skill: claude works in a new folder per case, with the skill and then without it
-evalkit run cases.json --agent claude --skill ./skills/unit-test --scorer skill_trigger --scorer tests_pass --scorer files_unchanged
-evalkit run cases.json --agent claude --no-skill --scorer skill_trigger --scorer tests_pass
-```
-
-See `examples/skill-eval/`; `tests_pass` runs code the agent wrote.
-
-Exit codes: 0 passed, 1 gate or validation failed, 2 usage or configuration error.
-
-## Release checks
-
-```sh
-evalkit run dataset.json --subject ./agent.ts --preset pre-merge   # deterministic scorers only
-evalkit run dataset.json --subject ./agent.ts --preset nightly     # adds the judge
-evalkit run dataset.json --subject ./agent.ts --preset release     # consensus judge, tolerance 0.02
-evalkit run dataset.json --subject ./agent.ts --repeat 3           # how much do results move?
-evalkit compare-runs results/a.json results/b.json                 # two subjects, same dataset
+evalkit run my.eval.ts --preset pre-merge   # code assessors only, no model calls
+evalkit run my.eval.ts --preset nightly     # everything
+evalkit run my.eval.ts --preset release --trials 3 --baseline results/last-release.json
+evalkit compare-runs results/skill-a.json results/skill-b.json   # per failure mode difference, verdict, changed cases
 evalkit prompt register triage prompt.txt --version v1 --author kim --changelog "first"
-evalkit run dataset.json --model <id> --system-prompt prompt:triage@v1
 ```
 
-Every preset applies the gate. `release` needs `releaseJudgeModels` (two or more) or a rubric file with `models`. `--repeat` multiplies the cost and turns the score cache off.
-
-## Human review
-
-```sh
-evalkit annotate create results/<report>.json --out batch.json   # 70% failures, 30% passes, at most 50
-evalkit annotate do batch.json --annotator kim                   # answers are saved as you go
-evalkit annotate status batch.json
-evalkit annotate agreement batch.json
-evalkit annotate calibration batch.json --out calibration-cases.json && evalkit calibrate calibration-cases.json
-evalkit annotate golden batch.json --out candidates.json
-```
-
-`--gold gold.json` (`[{ "input", "output", "expected"?, "score": 1-5 }]`) hides known-score questions among the items. The batch file holds them, so do not let annotators open it. Two people should not annotate the same file at the same moment.
+`pre-merge` runs only the code assessors (judge-only failure modes are listed as skipped), `nightly` runs everything, and `release` runs everything with at least 3 trials and a required `--baseline`, and fails any failure mode that dropped more than 2 points from it. A suite has no consensus judge. Every preset applies the gate. Name a registered prompt in a suite with `targets.headlessAgent({ prompt: 'triage@v1' })`.
 
 ## Experiments and dashboard
 
 ```sh
-evalkit run dataset.json --subject ./agent.ts --experiment "shorter prompt" --notes "cut examples"
-evalkit experiments                                   # history and best per dataset version
-evalkit migrate results/old.json results/new.json     # exit 1 if any metric drops beyond tolerance
+evalkit run my.eval.ts --experiment "shorter prompt"   # every suite run is logged to suite-experiments.json (`suiteExperimentsFile`); the description is optional
+evalkit experiments                                   # one line per run
 evalkit dashboard --out dashboard.html --weeks 4      # one self-contained page
 ```
 
-The dashboard shows inputs and outputs from your reports and samples, so share it with the same care as the data.
+The dashboard draws every suite experiment: for each suite and failure mode, the pass rate over the runs with the description, target, prompt version and dataset version of each, and the production windows and alerts. Suite experiments show counts only, no inputs or outputs; the production part shows sampled inputs and outputs, so share it with the same care as that data.
 
 ## Production
 
@@ -459,34 +422,44 @@ Use these from your service:
 
 ```ts
 import { fileProductionStore, guardrailPipeline, monitor, piiGuardrail, shadowDecision } from 'evalkit';
+import suite from './support.eval.ts';
 
 const guarded = guardrailPipeline([piiGuardrail('redact')]).check(reply); // deliver guarded.output
-const watch = monitor({ store: fileProductionStore('production'), scorers, rate: 0.05 });
+const watch = monitor({ store: fileProductionStore('production'), suite, modelRunner, rate: 0.05 });
 void watch.observe({ requestId, input, output: guarded.output });      // never rejects
 ```
 
-Run `evalkit monitor check` on a schedule (config: `productionDir`, `retentionDays`, `alerting`); it exits 1 on a critical alert, which needs two checks a day apart to both breach. Record what an alert turned out to be with `evalkit monitor outcome <id> real|transient|false-alarm`. `shadowDecision(currentSamples, candidateSamples)` advises promote or rollback.
+Each sampled request is assessed with the suite's assessors (`modelRunner` is needed only for judge assessors, and a judge you have not validated is as unproven here as in a run), and stored with a verdict per failure mode.
+
+Run `evalkit monitor check my.eval.ts` on a schedule (config: `productionDir`, `retentionDays`, `alerting`); it reports each failure mode's pass rate over 4 and 24 hours against the suite's `minPassRate` for it (0.8 when it has none), and exits 1 on a critical alert, which needs two checks a day apart to both breach. Record what an alert turned out to be with `evalkit monitor outcome <id> real|transient|false-alarm`. `shadowDecision(currentSamples, candidateSamples)` advises promote or rollback.
 
 PII redaction is pattern matching: it catches common email, phone, SSN and card formats, not names or addresses. The file store suits one process; several writers can lose samples.
 
 ## Datasets
 
 ```sh
+evalkit validate cases.json
 evalkit dataset register cases.json --name support --version v1 --changelog "first set"
-evalkit run registry:support --subject ./agent.ts          # latest; registry:support@v1 for one version
 evalkit dataset history support
-evalkit dataset add-failure results/<report>.json --case <caseId> --name support --version v2 --changelog "..." --expected "the right answer"
-evalkit dataset generate "route support tickets" --model <id> --count 10 --out draft.json
+evalkit dataset add-failure results/<suite>-<time>.json --case <caseId> --name support --version v2 --changelog "..." --expected "the right answer"
 evalkit compare registry:support@v1 registry:support@v2
 ```
 
-Versions live in `registryDir` (default `datasets/`) and cannot be changed once registered. Generated cases are drafts: check them before use. `generate` calls the `judgeProvider` model backend.
+`add-failure` puts the case's input and the wrong answer into the new version (a single message; earlier turns are not kept).
+
+A suite takes its cases from a version with `defineSuite({ ...(await fromDataset('support@v2')), target, ... })` (`'support'` takes the latest; pass `{ registryDir }` if yours is not `datasets/`). Each case's text metadata (a `category`, say) and its tags become the suite case's `tags`, and the result records the version as `dataset`.
+
+Versions live in `registryDir` (default `datasets/`) and cannot be changed once registered.
 
 ## Scorers
 
-`--scorer name[:argument]`, repeatable; a leading `!` makes a scorer required. Default: `exact_match` and `contains`.
+Ready-made scorers give a 0 to 1 score. In a suite, turn one into a check with `fromScorer(scorer, perCase)`; the second argument supplies what the scorer needs from each case, such as `metadata`:
 
-`exact_match`, `contains`, `contains_all` (reads `metadata.required_facts`), `contains_any:a,b`, `forbidden:a,b`, `regex:<pattern>`, `levenshtein`, `length_max:<chars>`, `json_match`, `json_schema:<file>`, `json_syntax`, `typescript_syntax`, `judge[:rubric.json]`, `tool_correctness`, `tool_order`, `trajectory_efficiency`, `coherence`, `task_completion`, `context_relevance`, `faithfulness`, `answer_completeness`, `context_recall`, `declines`.
+```ts
+codeAssessor({ name: 'tools', failureMode: wrongTools.id, score: fromScorer(toolCorrectness(), (c) => ({ metadata: { expected_tools: ['lookup_order'] } })) })
+```
+
+Deterministic: `exactMatch`, `contains`, `containsAll` (reads `metadata.required_facts`), `containsAny`, `noForbiddenContent`, `regexMatch`, `levenshteinSimilarity`, `lengthRange`, `jsonMatch`, `jsonSchemaValid`, `jsonSyntax`, `typeScriptSyntax`. Agents: `toolCorrectness`, `trajectoryEfficiency`, `taskCompletion`, `multiTurnCoherence`. Retrieval: `contextRelevance`, `faithfulness`, `answerCompleteness`, `contextRecall`, `declines`. Judges are not scorers in suites: use `judgeAssessor` and validate it with `evalkit validate-judge`.
 
 ### Retrieval
 
@@ -512,42 +485,33 @@ To import `evalkit` in your own project, run `pnpm add /path/to/harness` there. 
 
 ### Bedrock
 
-```sh
-evalkit run dataset.json --provider bedrock --model global.anthropic.claude-sonnet-5
-```
-
-Config: `bedrock: { region, endpoint }` for the region (else the AWS default), `judgeProvider: "bedrock"` and `judgeModel` to judge there. Use an inference profile ID where the model needs one. Newer Claude models refuse `temperature`; it is then dropped and reported as not applied. Bedrock reports no cost, so it shows as unknown.
+Run a model or an agent on Bedrock by naming the provider: `judgeAssessor({ provider: 'bedrock', model: 'us.amazon.nova-lite-v1:0', ... })`, or `targets.headlessAgent({ harness: 'bedrock', model: ... })`. Config: `bedrock: { region, endpoint }` for the region (else the AWS default). Use an inference profile ID where the model needs one. Newer Claude models refuse `temperature`; it is then dropped and reported as not applied. Bedrock reports no cost, so list the model in `prices` to see one.
 
 To add another provider, implement `ModelRunner` and check it with `modelRunnerContract`.
 
 ### AgentCore
 
-```sh
-evalkit run dataset.json --agentcore arn:aws:bedrock-agentcore:<region>:<account>:runtime/<id> --scorer tool_correctness
-evalkit run dataset.json --agentcore agent.json
+```ts
+target: targets.agentCore({ arn: 'arn:aws:bedrock-agentcore:<region>:<account>:runtime/<id>', traces: {} })
 ```
 
-`agent.json`: `{ "arn": "...", "qualifier": "...", "payload": { "prompt": "{{input}}" }, "outputPath": "output" }`. Only `arn` is required; the values shown for `payload` and `outputPath` are the defaults. The agent may reply with JSON, a stream or text. For agent scorers it must include `trajectory` (format above) in its JSON reply, or in a streamed event. Credentials come from the usual AWS chain and need `bedrock-agentcore:InvokeAgentRuntime`. Add `"traces": {}` to read the trajectory, retrieved passages and token usage from the agent's OpenTelemetry spans in CloudWatch; see `examples/agentcore-support-agent/`. A case with `earlierTurns` sends those messages first in the same session. Each case is a new session, each message is invoked once (never retried, so actions are not repeated) and is a real, billable call. Agents behind OAuth inbound auth are not supported.
-
-### Judges
-
-`judge` uses a four-criterion rubric and `judgeModel` (default `claude-sonnet-5-5`). A rubric file may set `criteria` (`name`, `description`, `weight`, `scale`), `passScore` (default 3.5 out of 5), `instructions`, `models` (several give a consensus judge) and `lengthPenalty`. `evalkit calibrate calibration.json` compares judge and human scores; the file is `{ "judgeModel": "...", "cases": [{ "caseId": "...", "humanScore": 4, "judgeScore": 5 }] }`.
+Settings: `arn` (required), `qualifier`, `endpoint`, `payload` (default `{ "prompt": "{{input}}" }`), `outputPath` (default `output`) and `traces`. The agent may reply with JSON, a stream or text. For agent scorers it must include `trajectory` (format above) in its JSON reply, or in a streamed event. Credentials come from the usual AWS chain and need `bedrock-agentcore:InvokeAgentRuntime`. `traces: {}` reads the trajectory, retrieved passages and token usage from the agent's OpenTelemetry spans in CloudWatch; see `examples/agentcore-support-agent/`. A case with `earlierTurns` sends those messages first in the same session. Each case is a new session, each message is invoked once (never retried, so actions are not repeated) and is a real, billable call. Agents behind OAuth inbound auth are not supported.
 
 ## Settings
 
-Optional `evalkit.config.json` (or `--config`): `resultsDir`, `goldenDir`, `passThreshold`, `regressionTolerance`, `maxConcurrency`, `timeoutMs`, `maxRetries`, `judgeModel`, `judgeProvider`, `bedrock`, `agent.maxBudgetUsdPerRun` (default 0.1), `scenarios` (tag to plain-language scenario), `dimensions` (scorer to quality dimension).
+Optional `evalkit.config.json` (or `--config`): `resultsDir`, `maxConcurrency`, `timeoutMs`, `maxRetries`, `bedrock`, `agent.maxBudgetUsdPerRun` (default 0.1), `prices`, `budgetUsd`, `cache`, `cacheDir`, `registryDir`, `promptDir`, `suiteExperimentsFile`, `productionDir`, `retentionDays` and `alerting`. A key that is not listed is refused, which includes every setting of the old dataset mode.
 
 ### Cost and budgets
 
-Cost is what the model runner reports, else an estimate from `prices`, else unknown. In the config: `prices: { "<model>": { "inputPerMillion": 3, "outputPerMillion": 15 } }`, `budgetUsd` (stops starting new cases; the run is incomplete and fails any gate; cases already running finish, so it can overshoot) and `requestBudgetUsd` (flags cases whose subject cost is higher). Calls that failed report no usage and are not counted.
+Cost is what the model runner reports, else an estimate from `prices`, else unknown. In the config: `prices: { "<model>": { "inputPerMillion": 3, "outputPerMillion": 15 } }`, `budgetUsd` (stops starting new cases; the run is incomplete and fails any gate; cases already running finish, so it can overshoot). Calls that failed report no usage and are not counted.
 
-### Cache and tiers
+### Cache
 
-Judge scores are cached in `.eval-cache/` (`cacheDir`), keyed by the scorer and its configuration, provider, model and everything judged; errors are not cached and entries unused for 30 days are removed. Use `--no-cache` (or `"cache": false`) when you want the judge asked again, for example to measure how much it varies. `--tiered` runs the scorers that need no model first and skips the judges, failing the case, when those average below 0.3.
+Judge verdicts are cached in `.eval-cache/` (`cacheDir`), keyed by the judge's provider, model and instructions and everything it was shown; errors are not cached and entries unused for 30 days are removed. Use `--no-cache` (or `"cache": false`) when you want the judge asked again, for example to measure how much it varies.
 
 ## Guides
 
-[Quickstart](docs/guides/quickstart.md), [scorer cookbook](docs/guides/scorer-cookbook.md), [annotated dataset case](docs/guides/dataset-template.md), [annotation guideline](docs/guides/annotation-guideline.md). CI and pre-commit examples are in `examples/ci/`; a worked agent in `examples/support-agent/`, a deployed one in `examples/agentcore-support-agent/`, and a skill evaluation in `examples/skill-eval/`. Each has a `.eval.ts` (or `.mts`) suite.
+[Quickstart](docs/guides/quickstart.md), [scorer cookbook](docs/guides/scorer-cookbook.md), [annotated dataset case](docs/guides/dataset-template.md). Two worked examples have a suite each: a skill evaluation in `examples/skill-eval/` and an agent deployed on AWS AgentCore in `examples/agentcore-support-agent/`; `examples/custom-reviewer/` shows a review interface of your own.
 
 ## Status
 

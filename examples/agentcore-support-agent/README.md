@@ -20,8 +20,7 @@ A small shop support agent on Amazon Bedrock AgentCore Runtime, evaluated by `ev
   `AGENT_RUNTIME_ARN` (the `RuntimeArn` that `npm run deploy` prints) and the role in
   `infra/github-actions-bedrock.yml`, which may invoke only runtimes named `evalkit_support_agent-*`.
   Keep the `improved` variant deployed for CI, and run `npm run destroy` when you stop using it.
-- `npm run eval:dataset` runs the same cases as a dataset with scorers, a saved baseline
-  and the dashboard. This is what the results below were measured with.
+- `npm run report` draws the dashboard of your runs.
 
 ## Run it
 
@@ -33,17 +32,19 @@ npm install
 npm test                                   # no AWS needed
 
 npm run deploy                             # the weak variant
-npm run eval:baseline                      # evaluate it and save the baseline
+npm run eval -- --trials 3                 # evaluate it; the result is saved under results/
 npm run deploy -- -c variant=improved
-npm run eval:dataset                               # evaluate and gate against the baseline
+npm run eval -- --baseline results/<the weak run>.json   # evaluate and gate against it
 npm run report                             # results/dashboard.html
 
 npm run destroy
 ```
 
-`npm run eval:dataset` exits 1 when the gate fails: pass rate under 80%, a score falling by more than the tolerance, or a case that used to pass failing. Compare two saved runs with `node ../../dist/cli/main.js compare-runs <a.json> <b.json>`.
+`npm run eval` exits 1 when a gate fails: a failure mode under its threshold, or one that regressed against `--baseline`. Compare two saved runs with `node ../../dist/cli/main.js compare-runs <a.json> <b.json>`.
 
 ## What a run showed
+
+Measured on 2026-12-03 with the dataset mode that has since been removed, so the scores below came from scorers averaged per case, not from the suite's pass rates.
 
 One run each on 2026-12-03, 16 cases. Small models vary between runs, so expect different numbers.
 
@@ -71,15 +72,15 @@ The first run also found a real bug: Nova Micro sometimes puts its whole reply i
    | `execute_tool` | `gen_ai.tool.name`, `gen_ai.tool.call.arguments` (JSON object as text), `gen_ai.tool.call.result`; on failure, error status with a message, and `error.type: infrastructure` if the agent is not at fault |
    | any of these, for retrieval | `gen_ai.retrieval.documents` (JSON array of strings) |
 
-4. **Point the harness at it** with a settings file: `{ "arn": "<runtime ARN>", "traces": {} }`. `traces` accepts `logGroup`, `waitMs` (default 180000) and `pollMs` (default 10000). Add `payload` and `outputPath` if your agent's request or reply differ from `{"prompt": ...}` and `{"output": ...}`. You need `bedrock-agentcore:InvokeAgentRuntime` and `logs:FilterLogEvents`.
+4. **Point a suite's target at it**: `targets.agentCore({ arn: '<runtime ARN>', traces: {} })`. `traces` accepts `logGroup`, `waitMs` (default 180000) and `pollMs` (default 10000). Add `payload` and `outputPath` if your agent's request or reply differ from `{"prompt": ...}` and `{"output": ...}`. You need `bedrock-agentcore:InvokeAgentRuntime` and `logs:FilterLogEvents`.
 5. **Write cases** like `eval/dataset.json`. `earlierTurns` holds earlier user messages sent in the same session; the reply to `input` is scored, and tool calls from all turns count. Set `expected_tools`, `expected_args`, `ground_truth_contexts`, `unanswerable` and `category` in `metadata`.
-6. **Save a baseline, change one thing, gate.**
+6. **Keep a result as the baseline, change one thing, gate** with `--baseline`.
 
 ## Things to know
 
 - Spans arrive after the reply, so each case waits for them. A trace that never completes makes the case **errored**, not failed.
 - Every case really runs the agent, including its write tools. Here they only touch made-up data.
-- `npm run eval:dataset -- --preset pre-merge` skips the judges and compares only the other scores with the baseline. Otherwise gate with the same scorers as the baseline.
+- `npm run eval -- --preset pre-merge` skips the judges and runs only the code checks, so it costs nothing in judge calls.
 - A general judge can mark a correct refusal as an incomplete task. The off-topic case shows this. Read the failures before trusting the score.
 - Tool and retrieval results are written to CloudWatch as plain text. Do not do this with personal or secret data.
 

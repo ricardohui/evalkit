@@ -10,14 +10,11 @@ import { failure } from '../result.ts';
 import { promptRegistry } from '../prompts/registry.ts';
 import { COMPARE_RUNS_USAGE, compareRunsCommand } from './compare-runs.ts';
 import { PROMPT_USAGE, promptCommand } from './prompt.ts';
-import { ANNOTATE_USAGE, annotateCommand } from './annotate.ts';
 import { MONITOR_USAGE, monitorCommand } from './monitor.ts';
-import { dashboardCommand, EXPERIMENT_USAGE, experimentsCommand, migrateCommand } from './experiments.ts';
-import { calibrateCommand, CALIBRATE_USAGE } from './calibrate.ts';
+import { dashboardCommand, EXPERIMENT_USAGE, experimentsCommand } from './experiments.ts';
 import { loadConfig, type Config, type Provider } from './config.ts';
 import { COMPARE_USAGE, compareCommand, DATASET_USAGE, datasetCommand } from './dataset.ts';
 import { EXIT_USAGE_ERROR } from './outcome.ts';
-import { runCommand, USAGE } from './run.ts';
 import { LABEL_USAGE, labelCommand } from './label.ts';
 import { labelsCommand, REVIEW_USAGE, reviewCommand } from './review.ts';
 import { isSuiteRun, SUITE_USAGE, suiteCommand } from './suite.ts';
@@ -41,30 +38,27 @@ async function dispatch(name: string, args: string[]) {
   // `run --config` may name another file; the default one only decides where the registry lives.
   const registry = datasetRegistry(config.ok ? config.value.registryDir : 'datasets');
   const loadDataset = registry.source;
-  const commands: Record<string, () => ReturnType<typeof runCommand>> = {
-    run: () => (isSuiteRun(args)
+  const commands: Record<string, () => ReturnType<typeof suiteCommand>> = {
+    run: async () => (isSuiteRun(args)
       ? suiteCommand(args, { runnerFor, agentRunnerFor })
-      : runCommand(args, { runnerFor, agentRunnerFor, loadDataset })),
-    calibrate: () => calibrateCommand(args),
+      : failure(`evalkit run takes a suite file (*.eval.ts)\n${SUITE_USAGE}`)),
     validate: () => validateCommand(args, loadDataset),
     compare: () => compareCommand(args, loadDataset),
-    annotate: () => annotateCommand(args),
     label: () => labelCommand(args),
     review: () => reviewCommand(args),
     labels: () => labelsCommand(args),
     'validate-judge': () => validateJudgeCommand(args, runnerFor),
     monitor: () => monitorCommand(args),
     experiments: () => experimentsCommand(),
-    migrate: () => migrateCommand(args),
     dashboard: () => dashboardCommand(args),
     'compare-runs': () => compareRunsCommand(args),
     prompt: async () => (config.ok ? promptCommand(args, promptRegistry(config.value.promptDir)) : config),
     dataset: async () => {
       if (!config.ok) return config;
-      return datasetCommand(args, { registry, loadDataset, runner: () => runnerFor(config.value.judgeProvider, config.value) });
+      return datasetCommand(args, { registry, loadDataset });
     },
   };
-  return commands[name]?.() ?? failure([USAGE, SUITE_USAGE, LABEL_USAGE, REVIEW_USAGE, VALIDATE_JUDGE_USAGE, VALIDATE_USAGE, CALIBRATE_USAGE, COMPARE_USAGE, COMPARE_RUNS_USAGE, DATASET_USAGE, PROMPT_USAGE, ANNOTATE_USAGE, MONITOR_USAGE, EXPERIMENT_USAGE].join('\n'));
+  return commands[name]?.() ?? failure([SUITE_USAGE, LABEL_USAGE, REVIEW_USAGE, VALIDATE_JUDGE_USAGE, VALIDATE_USAGE, COMPARE_USAGE, COMPARE_RUNS_USAGE, DATASET_USAGE, PROMPT_USAGE, MONITOR_USAGE, EXPERIMENT_USAGE].join('\n'));
 }
 
 const [name = '', ...args] = process.argv.slice(2);

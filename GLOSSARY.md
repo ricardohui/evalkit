@@ -2,7 +2,7 @@
 
 ## Core
 
-**Harness**: This product: the tool that evaluates a Subject against a Dataset.
+**Harness**: This product: the tool that evaluates a Subject with Suites.
 _Avoid_: framework, toolkit; using "harness" for a model backend or an agent
 
 **Subject**: The thing being evaluated: a prompt, a retrieval pipeline, an agent.
@@ -33,38 +33,25 @@ _Avoid_: ground truth (reserved for retrieval), answer key
 **Dataset**: A named collection of Eval Cases.
 _Avoid_: suite, test set
 
-**Golden Dataset**: A versioned Dataset whose Expected outputs a human has verified.
-
 **Dataset Version**: An immutable, labelled snapshot of a Dataset with a changelog entry.
 
-**Run**: One evaluation of a Subject over a Dataset with a set of Scorers.
+**Run**: One evaluation of a Subject by a Suite, over its Eval Cases and Trials.
 _Avoid_: runner, execution, job
-
-**Report**: The recorded outcome of a Run.
-_Avoid_: results file
 
 ## Scoring
 
 **Scorer**: A named check that judges one output and yields a Score.
 _Avoid_: metric, assertion, evaluator
 
-**Score**: What a Scorer yields for one output: a value from 0 to 1 with a pass mark and a reason, or Not Applicable, or Scorer Error.
+**Score**: What a Scorer yields for one output: a value from 0 to 1 with a pass mark and a reason, or Not Applicable.
 
 **Not Applicable**: A Scorer had nothing to check for this Eval Case. It is neither a pass nor a failure.
 _Avoid_: skipped, vacuous pass
 
-**Scorer Error**: A Scorer could not produce a judgement. Quality is unknown, not zero.
+**Pass Rate**: The share of Trials that passed one Failure Mode, with a 95% interval.
 
-**Case Outcome**: The verdict on one Eval Case in a Run: passed, failed or errored.
-
-**Pass Rate**: The share of Eval Cases in a Run that passed.
-
-**Judge**: A Scorer that asks a Model Runner to grade an output against a Rubric.
+**Judge**: An Assessor that asks a Model Runner to answer Pass or Fail for one Failure Mode.
 _Avoid_: LLM-as-judge, grader
-
-**Rubric**: The weighted Criteria and scale a Judge grades against.
-
-**Criterion**: One quality dimension of a Rubric.
 
 **Trajectory**: The ordered steps and tool calls an agent Subject took to reach its answer.
 _Avoid_: trace
@@ -101,39 +88,24 @@ _Avoid_: calibration (the Dataset workflow's measure for scaled judges)
 
 ## Improvement and gating
 
-**Baseline**: The saved Report that later Runs are compared against.
+**Baseline**: A saved Suite result that later Runs are compared against.
 _Avoid_: golden results, golden
 
-**Regression**: A drop beyond Tolerance, or a previously passing case that now fails.
+**Regression**: A Failure Mode whose Pass Rate fell below its Baseline by more than the noise, or by more than 2 points in a release Run.
 
-**Tolerance**: The score movement treated as noise.
-
-**Gate**: A set of conditions a Report must meet for a change to proceed.
+**Gate**: A set of conditions a Run must meet for a change to proceed: a threshold per Failure Mode, enough Trials, no Regression.
 
 **Experiment**: A recorded Run made to test one change.
 
 **Prompt Version**: An immutable, labelled prompt text with a changelog entry.
 
-## Human review
-
-**Annotation**: One person's judgement of one output.
-_Avoid_: label, review
-
-**Annotation Batch**: A set of outputs queued for people to judge.
-
-**Gold Question**: An item with a known score, hidden in a Batch to check an annotator.
-
-**Agreement**: How closely independent judgements of the same output match.
-
-**Calibration**: Measuring Agreement between a Judge and people.
-
 ## Production
 
 **Guardrail**: A synchronous check that allows, modifies or blocks an output before delivery.
 
-**Sample**: A production request chosen for scoring after delivery.
+**Sample**: A production request chosen for assessing after delivery.
 
-**Quality Window**: Aggregated Scores of the Samples in one span of time.
+**Quality Window**: The Pass Rate of each Failure Mode over the Samples of one span of time.
 
 **Alert**: A signal that a Quality Window breached a threshold.
 

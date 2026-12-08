@@ -14,8 +14,6 @@
     "deploy": "npm run build && cdk deploy --outputs-file cdk-outputs.json",
     "destroy": "cdk destroy",
     "eval": "node ../../dist/cli/main.js run eval/support-agent.eval.mts --gate",
-    "eval:dataset": "node scripts/eval.mjs",
-    "eval:baseline": "node scripts/eval.mjs --save-golden",
     "report": "node ../../dist/cli/main.js dashboard --out results/dashboard.html"
   },
   "dependencies": {

@@ -74,6 +74,8 @@ export type Suite = {
   // The model that plays the user in cases that have a simulatedUser.
   readonly simulator?: { readonly model: string; readonly provider: Provider };
   readonly cases: readonly SuiteCase[];
+  // The registered dataset version the cases came from, as name@label; see fromDataset.
+  readonly dataset?: string;
   readonly failureModes: readonly FailureMode[];
   readonly assessors: readonly Assessor[];
   readonly thresholds?: Readonly<Record<string, Threshold>>;

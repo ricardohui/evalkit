@@ -1,27 +1,31 @@
 # Scorer cookbook
 
+In a suite, a scorer becomes a check with `fromScorer(scorer, perCase)`; the second argument supplies what the scorer needs from each case (such as `metadata`).
+
 | You want to check | Use |
 |---|---|
-| One fixed answer | `exact_match` |
-| The answer mentions the key fact | `contains` |
-| Several required facts | `contains_all` with `metadata.required_facts` |
-| Nothing banned appears | `!forbidden:word,word` |
-| Format | `regex:<pattern>`, `json_schema:<file>`, `typescript_syntax` |
-| Open-ended quality | `judge` or `judge:rubric.json` |
-| Grounded in retrieved text | `faithfulness`, `context_relevance` |
-| The right tools, in order | `tool_correctness`, `tool_order` |
-| Refuses what it cannot know | `declines` |
+| One fixed answer | `exactMatch()` |
+| The answer mentions the key fact | `contains()` |
+| Several required facts | `containsAll()` with `metadata.required_facts` |
+| Nothing banned appears | `noForbiddenContent([...])` |
+| Format | `regexMatch(pattern)`, `jsonSchemaValid(schema)`, `typeScriptSyntax()` |
+| Open-ended quality | a `judgeAssessor`, validated with `evalkit validate-judge` |
+| Grounded in retrieved text | `faithfulness()`, `contextRelevance()` |
+| The right tools, in order | `toolCorrectness()`, `trajectoryEfficiency()` |
+| Refuses what it cannot know | `declines()` |
 
-A leading `!` makes a scorer required: its failure fails the case whatever the average.
+A scorer returns a value from 0 to 1; a suite check passes or fails. `fromScorer` passes when the scorer passes, and each failure mode is gated on its own pass rate.
 
-## Your own scorer
+## Your own check
 
 ```ts
-import { binaryScore, scorer } from 'evalkit';
+import { codeAssessor } from 'evalkit';
 
-export const mentionsTicket = scorer('mentions_ticket', ({ output }) =>
-  binaryScore(/TICKET-\d+/.test(output), 'expects a ticket number'));
+codeAssessor({
+  name: 'mentions-ticket',
+  failureMode: missingTicket.id,
+  score: ({ record }) => ({ passed: /TICKET-\d+/.test(record.output.text), reason: 'expects a ticket number' }),
+});
 ```
 
-Use it with `evaluate({ dataset, subject, scorers: [mentionsTicket], passThreshold: 0.7 })`. The CLI only knows the built-in names.
-Return `{ kind: 'not-applicable', reason }` when there is nothing to check, never a made-up number.
+Return `null` when there is nothing to check for a case, never a made-up result: the case is then left out of that failure mode's rate.

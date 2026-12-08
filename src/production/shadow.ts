@@ -11,6 +11,7 @@ export type ShadowDecision = {
 
 const summaryOf = (samples: readonly ProductionSample[]) => qualityWindow(samples, new Date(0), new Date(8.64e15));
 
+// The candidate must hold every failure mode the current version was scored on.
 export function shadowDecision(
   current: readonly ProductionSample[],
   candidate: readonly ProductionSample[],
@@ -21,13 +22,10 @@ export function shadowDecision(
     return { decision: 'insufficient', reasons: [`${smallest} samples; at least ${MINIMUM_SAMPLES} are needed on each side`] };
   }
   const [before, after] = [summaryOf(current), summaryOf(candidate)];
-  const metrics: [string, number, number | undefined][] = [
-    ['pass rate', before.passRate, after.passRate],
-    ...Object.entries(before.scorers).map(([name, value]): [string, number, number | undefined] => [name, value, after.scorers[name]]),
-  ];
-  const reasons = metrics.flatMap(([name, was, now]) => {
-    if (now === undefined) return [`${name} is no longer scored`];
-    return was - now > tolerance ? [`${name} fell from ${was.toFixed(2)} to ${now.toFixed(2)}`] : [];
+  const reasons = Object.entries(before.modes).flatMap(([mode, was]) => {
+    const now = after.modes[mode];
+    if (now === undefined) return [`${mode} is no longer scored`];
+    return was.rate - now.rate > tolerance ? [`${mode} fell from ${was.rate.toFixed(2)} to ${now.rate.toFixed(2)}`] : [];
   });
   return { decision: reasons.length ? 'rollback' : 'promote', reasons };
 }

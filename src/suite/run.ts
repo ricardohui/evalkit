@@ -4,7 +4,9 @@ import { priced, type PriceTable } from '../runners/pricing.ts';
 import type { Usage } from '../types.ts';
 import { modeResult, type Judgement, type ModeResult } from './aggregate.ts';
 import type { Assessor, EvalRecord, Suite, SuiteCase } from './define.ts';
-import { judge } from './judge.ts';
+import { createHash } from 'node:crypto';
+import type { ScoreStore } from '../scorers/cached.ts';
+import { judge, promptHash } from './judge.ts';
 import type { PreparedTarget } from './targets.ts';
 import { talk } from '../simulator/conversation.ts';
 import { DEFAULT_MAX_TURNS, simulatedUser } from '../simulator/simulated-user.ts';
@@ -16,6 +18,7 @@ import type { Standing } from './validation/record.ts';
 
 export type TrialResult = {
   readonly caseId: string;
+  readonly input: string;
   readonly trial: number;
   readonly latencyMs: number;
   readonly judgements: readonly Judgement[];
@@ -33,7 +36,8 @@ export type TrialResult = {
 export type SuiteResult = {
   readonly suiteId: string;
   readonly startedAt: string;
-  readonly target: { readonly label: string; readonly model?: string };
+  readonly target: { readonly label: string; readonly model?: string; readonly prompt?: string };
+  readonly dataset?: string;
   readonly cases: number;
   readonly trialsPerCase: number;
   readonly trials: readonly TrialResult[];
@@ -54,6 +58,8 @@ export type SuiteRun = {
   readonly modelRunner: (provider: Provider) => ModelRunner;
   // By Failure Mode id, for the judged ones.
   readonly judges?: ReadonlyMap<string, PreparedJudge>;
+  // Verdicts of earlier judge calls; a repeat of the same question is answered from here.
+  readonly judgeCache?: ScoreStore;
 };
 
 export type PreparedJudge = {
@@ -61,6 +67,9 @@ export type PreparedJudge = {
   readonly trainCases: ReadonlySet<string>;
   readonly standing: Standing;
 };
+
+// Bump when what is sent to a judge changes in a way promptHash cannot see.
+const JUDGE_CACHE_VERSION = 1;
 
 const costOf = (calls: readonly Usage[]) => calls.reduce((sum, call) => sum + (call.costUsd ?? 0), 0);
 
@@ -87,7 +96,8 @@ export async function runSuite(run: SuiteRun): Promise<SuiteResult> {
   return {
     suiteId: suite.id,
     startedAt,
-    target: { label, ...(model === undefined ? {} : { model }) },
+    ...(suite.dataset === undefined ? {} : { dataset: suite.dataset }),
+    target: { label, ...(model === undefined ? {} : { model }), ...(run.prepared.prompt === undefined ? {} : { prompt: run.prepared.prompt }) },
     cases: cases.length,
     trialsPerCase: trials,
     trials: ran,
@@ -105,7 +115,7 @@ async function runTrial(run: SuiteRun, evalCase: SuiteCase, trial: number): Prom
   const every = (reason: string): Judgement[] =>
     suite.assessors.map(({ name, failureMode }) => ({ assessor: name, failureMode, outcome: 'error', reason }));
   const failed = (error: string): TrialResult => ({
-    caseId: evalCase.id, trial, latencyMs: performance.now() - startedAt, error, judgements: every(error), usage: [],
+    caseId: evalCase.id, input: evalCase.input.userMessage, trial, latencyMs: performance.now() - startedAt, error, judgements: every(error), usage: [],
   });
 
   const answered = await answerCase(run, evalCase).catch((error: unknown) => failure({ detail: String(error) }));
@@ -126,6 +136,7 @@ async function runTrial(run: SuiteRun, evalCase: SuiteCase, trial: number): Prom
   const subjectCall = usage ? priced(usage, prices) : undefined;
   return {
     caseId: evalCase.id,
+    input: evalCase.input.userMessage,
     trial,
     ...(trajectory ? { trajectory } : {}),
     ...(subjectCall?.costUsd === undefined ? {} : { costUsd: subjectCall.costUsd }),
@@ -167,8 +178,11 @@ async function answerCase(run: SuiteRun, evalCase: SuiteCase): Promise<Result<An
   return success({ response, simulatorUsage, conversation: { turns, endedBy } });
 }
 
-async function assess(
-  { suite, modelRunner, judges }: SuiteRun,
+// What assessing one record needs; a run has all of it, production monitoring has a suite's modes and assessors.
+export type Assessing = Pick<SuiteRun, 'modelRunner' | 'judges' | 'judgeCache'> & { readonly suite: Pick<Suite, 'failureModes'> };
+
+export async function assess(
+  { suite, modelRunner, judges, judgeCache }: Assessing,
   assessor: Assessor,
   record: EvalRecord,
   evalCase: SuiteCase,
@@ -189,7 +203,18 @@ async function assess(
     if (prepared?.trainCases.has(evalCase.id)) return judged('not_applicable', 'the judge learns from this case');
     const mode = suite.failureModes.find((each) => each.id === failureMode)!;
     const backend = { runner: modelRunner(assessor.provider), model: assessor.model };
-    const score = await judge(backend, mode, shown(record, evalCase), prepared?.examples);
+    const seen = shown(record, evalCase);
+    const examples = prepared?.examples ?? [];
+    const key = createHash('sha256')
+      .update(JSON.stringify([JUDGE_CACHE_VERSION, assessor.provider, assessor.model, promptHash(mode, examples), seen]))
+      .digest('hex');
+    const remembered = await judgeCache?.get(key);
+    if (remembered?.kind === 'scored') return judged(remembered.passed ? 'pass' : 'fail', remembered.reason);
+    const score = await judge(backend, mode, seen, examples);
+    if (score.kind === 'scored') {
+      const { modelCalls, ...free } = score;
+      await judgeCache?.set(key, free);
+    }
     if (score.kind !== 'scored') return judged('error', score.reason, score.modelCalls);
     return judged(score.passed ? 'pass' : 'fail', score.reason, score.modelCalls);
   } catch (error) {
